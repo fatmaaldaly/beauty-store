@@ -112,7 +112,12 @@ task 4 (Mailpit SMTP, `.env.example` files, README) **done** (19 Oct 2026);
 task 5 (`/api/*` rewrites, `GET /api/v1/health`, D-149) **done** (20 Oct 2026).
 task 6 (GitHub Actions CI, D-150) **done** (20 Oct 2026);
 task 7 (Supabase demo project, private Vercel projects in `arn1`, D-151 to D-154) **done** (22 Oct 2026).
-Phase 4 is done. Next: phase 5 (Backend foundation), task 1 (route-handler wrapper).
+Phase 4 is done. Phase 5 (Backend foundation) starts with task 0 (**in progress**, branch
+`refactor/single-app`): **D-155 merges the three apps into one Next.js app at the repository root
+with two addresses** (storefront `localhost:3000`, dashboard `admin.localhost:3000`), no workspaces,
+no Turborepo, Zod schemas in `src/shared`, address guard in `src/proxy.ts`. The docs are updated;
+the code move is next, and the Stack, Layout and Commands sections above still describe the
+three-app setup until it's done. Then task 1 (route-handler wrapper).
 See `docs/progress.md`; setup and deployment steps are in `README.md`.
 
 Task 1 was verified in a sandbox before handover: create-next-app 16.4.0 with
