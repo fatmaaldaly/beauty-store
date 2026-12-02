@@ -1,7 +1,13 @@
 # Progress
 
 Current phase: 5, Backend foundation (milestone M1)
-Next task: 5.1 (route-handler wrapper)
+Next task: 5.0 (one app, two addresses; D-155), then 5.1 (route-handler wrapper)
+
+## Phase 5
+
+| Task | Description | Status | Branch | Tests |
+| --- | --- | --- | --- | --- |
+| 5.0 | One app, two addresses (D-155): code moved to the repository root, workspaces and Turborepo removed, address guard in `src/proxy.ts`, one Vercel project | In progress: docs updated 2 Dec 2026; code move next | `refactor/single-app` | T-AZ-05; lint, typecheck, `db:test`, build |
 
 ## Phase 4
 
@@ -82,3 +88,8 @@ All three: Node.js 22.x, region `arn1` (D-153, D-154), Ignored Build Step "Only 
 - 4.7: `NEXT_PUBLIC_SITE_URL` is copied into the browser code at build time; if the storefront domain changes, update it and redeploy.
 - 4.7: on Vercel the response has no `x-middleware-rewrite` header, so the API address stays private (D-072); the bypass header is not echoed either.
 - 4.7: `apps/api/app/route.ts` is the `--api` template's "Hello world" route at `/`; remove it in phase 5.
+- 5.0: D-155 makes the phase 4 notes about `API_INTERNAL_URL`, `API_PROTECTION_BYPASS`, the `/api/*` forwarding proxy, `x-middleware-rewrite`, Turborepo's strict env mode and `-w @beauty/api` historical; they apply only up to the merge into one app.
+- 5.0: the address guard fails closed: any address other than `STOREFRONT_URL` and `DASHBOARD_URL` gets 404, including Vercel's per-deployment URLs. Check in phase 9 which address Vercel Cron and the Paymob webhook call, and that it is the storefront address.
+- 5.0: locally the dashboard is `http://admin.localhost:3000`; Chrome, Edge and Firefox send `*.localhost` to your own machine. Over plain HTTP the cookies drop the `__Host-` prefix (api-contracts section 4), but each still stays on its own address.
+- 5.0: the "Hello world" route (`apps/api/app/route.ts`) is deleted in the move; it would clash with the storefront's `/`.
+- 5.0: still to update once the code has moved and been checked: `README.md` (setup, addresses, deployment) and the Layout, Commands and Stack sections of `CLAUDE.md`.

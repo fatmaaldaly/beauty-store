@@ -12,7 +12,7 @@ There are no dates, because there's no deadline. Each phase has a relative size 
 
 | Milestone | Phases | What you can show at the end | Size |
 | --- | --- | --- | --- |
-| M1 Walking skeleton | 4, 5 | Three apps running locally and deployed privately; an API endpoint reading from Supabase; CI green | M |
+| M1 Walking skeleton | 4, 5 | The app running locally and deployed privately on its two addresses (three apps until D-155); an API endpoint reading from Supabase; CI green | M |
 | M2 Accounts and catalog | 6, 7 | Customers and staff can sign in; products, variants and stock exist through the API | L |
 | M3 Storefront with COD | 8, first half of 9 | A shopper browses, fills a cart, and places a COD order; stock is correct under concurrency | L |
 | M4 Card payments and orders | Second half of 9 | Paymob sandbox payments, webhooks, failures, expiry, cancellations, refunds | L |
@@ -118,17 +118,18 @@ A progress table in the repository's `docs/` folder lists each phase's tasks wit
 
 **Tasks**
 
+0. Merge the three apps into one app with two addresses (D-155): move the code to the repository root, remove workspaces and Turborepo, add the address guard in `src/proxy.ts` with its tests (T-AZ-05), and move the demo to one Vercel project with the storefront and dashboard addresses.
 1. A route-handler wrapper: request ID, Origin check per route group, JSON-only mutations, session resolution hook, permission hook, Zod validation, error mapping to the shared format (D-121 to D-123).
-2. Typed service errors (`OutOfStockError`, `StaleVersionError` and so on) and the error code catalog in `packages/shared`.
-3. Prisma client using the pooled connection through the PostgreSQL driver adapter; a transaction helper.
-4. Pino logging with redaction (D-096), Sentry in all three apps with scrubbing (D-087), environment validation at startup.
+2. Typed service errors (`OutOfStockError`, `StaleVersionError` and so on) and the error code catalog in `src/shared`.
+3. Prisma client using the pooled connection through the PostgreSQL driver adapter; a transaction helper; the ESLint import rule that keeps pages and route handlers away from repositories and Prisma (D-155).
+4. Pino logging with redaction (D-096), Sentry in the app with scrubbing (D-087), environment validation at startup.
 5. Database-backed rate limiter, idempotency-key helper, pagination helper, injectable clock.
 6. Adapter interfaces with in-memory fakes: `PaymentProvider`, `EmailSender`, `FileStorage`, `ErrorReporter`; the email outbox writer with a local sender to Mailpit.
 7. OpenAPI generation from the shared schemas.
 8. Test harness: test database setup, data factories, HTTP helpers.
 9. First real endpoints: `GET /store/checkout/config` and the governorates and settings seed.
 
-**Acceptance and tests:** T-SY-03, T-SY-04, T-SY-06, T-AU-11 (Origin and JSON checks), T-NF-06 (headers), BE-16 seed run twice.
+**Acceptance and tests:** T-AZ-05 (address guard), T-SY-03, T-SY-04, T-SY-06, T-AU-11 (Origin and JSON checks), T-NF-06 (headers), BE-16 seed run twice.
 
 **Done when:** a new endpoint can be added by writing only a schema, a service function and a short route file.
 

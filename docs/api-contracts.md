@@ -4,22 +4,24 @@ Oct 8, 2026 · @Fatma
 
 ## 1. Summary and conventions
 
-The API is one REST API under `/api/v1`, split into four route groups: storefront, admin, integrations and health. Every request and response shape is a shared Zod schema in `packages/shared`, and the OpenAPI documentation is generated from those schemas (D-069). This document lists every endpoint the PRD needs and gives full contracts for the ones where money, stock or security are at stake. It was approved on 8 October 2026, including decisions D-121 to D-130 (section 10).
+The API is one REST API under `/api/v1`, split into four route groups: storefront, admin, integrations and health. Every request and response shape is a shared Zod schema in `src/shared` (D-155), and the OpenAPI documentation is generated from those schemas (D-069). This document lists every endpoint the PRD needs and gives full contracts for the ones where money, stock or security are at stake. It was approved on 8 October 2026, including decisions D-121 to D-130 (section 10).
 
 ### Route groups (D-121)
 
 | Group | Prefix | Called by | Accepted `Origin` |
 | --- | --- | --- | --- |
-| Storefront | `/api/v1/store/*` | Storefront app (proxied, D-072) | `STOREFRONT_URL` only |
-| Admin | `/api/v1/admin/*` | Dashboard app (proxied) | `DASHBOARD_URL` only |
-| Integrations | `/api/v1/webhooks/*`, `/api/v1/jobs/*` | Paymob, Vercel Cron | None; signature or secret instead |
-| Health | `/api/v1/health` | Uptime checks | Any |
+| Group | Prefix | Called by | Served on address | Accepted `Origin` |
+| --- | --- | --- | --- | --- |
+| Storefront | `/api/v1/store/*` | Storefront pages | `STOREFRONT_URL` | `STOREFRONT_URL` only |
+| Admin | `/api/v1/admin/*` | Dashboard pages | `DASHBOARD_URL` | `DASHBOARD_URL` only |
+| Integrations | `/api/v1/webhooks/*`, `/api/v1/jobs/*` | Paymob, Vercel Cron | `STOREFRONT_URL` | None; signature or secret instead |
+| Health | `/api/v1/health` | Uptime checks | Both | Any |
 
-Each group accepts requests only from its own frontend's address. A request for an admin endpoint arriving from the storefront is rejected before any other check, which adds a layer on top of permissions (R-003).
+The storefront and the dashboard are one app served on two addresses (D-155). The address guard (`src/proxy.ts`) answers 404 to a route group on the wrong address, and each group also accepts requests only from its own address's `Origin`. A request for an admin endpoint arriving from the storefront is rejected before any other check, which adds a layer on top of permissions (R-003).
 
 ### Versioning
 
-The version is in the path (`/v1`). Within v1, changes are only additive: new endpoints, new optional request fields, new response fields. Removing or renaming a field, or changing its meaning, requires `/v2`. Because both frontends ship from the same monorepo as the API, v2 is unlikely to be needed in release 1.0.
+The version is in the path (`/v1`). Within v1, changes are only additive: new endpoints, new optional request fields, new response fields. Removing or renaming a field, or changing its meaning, requires `/v2`. Because the storefront and the dashboard ship in the same app as the API, v2 is unlikely to be needed in release 1.0.
 
 ### Formats (D-122)
 
@@ -136,7 +138,7 @@ Date filters (`from`, `to`) are calendar dates interpreted in Cairo time, so "to
 
 ## 4. Authentication and permissions
 
-Sessions travel in cookies set by the API and passed through each frontend's proxy, so the browser sees them as belonging to that frontend's address (D-072, D-073).
+Sessions travel in cookies set by the route handlers. The customer cookie is set on the storefront address and the staff cookie on the dashboard address, so the browser keeps each one on its own address (D-072, D-073, D-155). Admin route handlers and dashboard pages read only the staff cookie; storefront ones read only the customer cookie.
 
 ### Session cookies (D-125)
 
@@ -149,7 +151,7 @@ The `__Host-` prefix makes the browser refuse the cookie unless it is Secure, pa
 
 ### Rules on every request
 
-1. Check the `Origin` header against the route group's frontend (section 1). Requests that change data must also be `application/json` (CSRF, D-076).
+1. Check the `Origin` header against the route group's address (section 1). Requests that change data must also be `application/json` (CSRF, D-076).
 2. Resolve the session from the cookie: hash it, look it up, check expiry and, for staff, idle time and account status.
 3. Check the endpoint's permission (admin) or the record's owner (storefront).
 4. Validate the request with its Zod schema.
@@ -548,11 +550,11 @@ Cancelling and returned-to-sender have their own endpoints because they move sto
 
 ## 10. Decisions (approved)
 
-Approving these completes phase 3. The contracts are then written as Zod schemas in `packages/shared` during implementation, and the OpenAPI document is generated from them.
+Approving these completes phase 3. The contracts are then written as Zod schemas in `src/shared` (D-155) during implementation, and the OpenAPI document is generated from them.
 
 | ID | Decision | Section |
 | --- | --- | --- |
-| D-121 | Four route groups under `/api/v1`; storefront and admin groups accept requests only from their own frontend's address | 1 |
+| D-121 | Four route groups under `/api/v1`; storefront and admin groups accept requests only from their own address (since D-155, two addresses of one app) | 1 |
 | D-122 | Response envelope (`data`, `meta`, `error`), camelCase fields, money as `{ amount: "0.00", currency }`, ISO 8601 UTC times | 1 |
 | D-123 | One error format with `code`, `message`, `details`, `requestId`, and the error code catalog | 2 |
 | D-124 | Page-number pagination with `meta`; storefront corrects invalid values, admin rejects them | 3 |
