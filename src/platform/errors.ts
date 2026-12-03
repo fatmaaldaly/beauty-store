@@ -4,6 +4,7 @@ import {
   type ErrorDetail,
   type ErrorResponse,
 } from "@/shared";
+import { REQUEST_ID_HEADER } from "./request-id";
 
 // An error the client is meant to see: services throw it, the route wrapper
 // turns it into the standard error response (D-123). Anything else that is
@@ -51,6 +52,6 @@ export function errorResponse(error: unknown, requestId: string): Response {
 
   return Response.json(body, {
     status: ERROR_CODES[code].status,
-    headers: { "Cache-Control": "no-store" },
+    headers: { "Cache-Control": "no-store", [REQUEST_ID_HEADER]: requestId },
   });
 }

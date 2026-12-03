@@ -106,6 +106,11 @@ describe("every error response", () => {
     }
   });
 
+  it("carries the request ID in a header too", () => {
+    const response = errorResponse(new AppError("NOT_FOUND"), REQUEST_ID);
+    expect(response.headers.get("x-request-id")).toBe(REQUEST_ID);
+  });
+
   it("is never cached", () => {
     const response = errorResponse(new AppError("NOT_FOUND"), REQUEST_ID);
     expect(response.headers.get("cache-control")).toBe("no-store");
