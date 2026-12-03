@@ -1,4 +1,5 @@
 import { errorResponse } from "./errors";
+import { checkOrigin } from "./origin-check";
 import { newRequestId, REQUEST_ID_HEADER } from "./request-id";
 
 // The route-handler wrapper (task 5.1, roadmap phase 5). Every API endpoint
@@ -8,10 +9,12 @@ import { newRequestId, REQUEST_ID_HEADER } from "./request-id";
 //
 //   export const GET = route({ group: "store", handler: async (ctx) => ... });
 //
-// Built in steps: B (this) gives each request an ID, wraps successes in the
-// data envelope and turns anything thrown into the standard error. Steps C
-// to E add the Origin and JSON checks, sessions, permissions and Zod
-// validation before the handler runs.
+// Order of work for each request:
+// 1. a request ID (step B)
+// 2. the Origin and JSON check for data-changing requests (step C)
+// 3. sessions and permissions (step E), Zod validation (step D)
+// 4. the handler; its result goes into the data envelope (step B)
+// Anything thrown on the way becomes the standard error response.
 
 // The four route groups under /api/v1 (D-121).
 export type RouteGroup = "store" | "admin" | "integrations" | "health";
@@ -44,6 +47,9 @@ export function route<T>(options: RouteOptions<T>) {
     let response: Response;
 
     try {
+      // First, before anything else reads the request (T-AU-11).
+      checkOrigin(request, options.group);
+
       const params = await nextContext.params;
       const result = await options.handler({ request, requestId, params });
       response =
