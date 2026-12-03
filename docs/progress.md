@@ -35,7 +35,7 @@ All three: Node.js 22.x, region `arn1` (D-153, D-154), Ignored Build Step "Only 
 
 ## Known gaps
 
-- `npm audit`: 5 high, all one issue in `braces`, via `eslint-config-next` 16.4.0 → `@next/eslint-plugin-next` → `fast-glob` → `micromatch`. Lint tooling only, not shipped to users. `npm audit fix --force` would downgrade `eslint-config-next` to 14, so it is not used. Since 4.6 (D-150), CI blocks only on production dependencies (0 issues); the full audit still reports this one on every run.
+- Security fix (3 Dec 2026, branch `fix/next-security`): Next.js 16.0.0 to 16.4.4 had critical advisories (remote code execution in image optimization and `use cache`, among others); `next` and `eslint-config-next` moved from 16.4.0 to 16.4.6. Prisma 7.10.1 (the newest 7.x) pins `effect` 3.20.0, which has a high ReDoS advisory (fixed in 3.22.1), so the root `package.json` has `"overrides": { "effect": "3.22.6" }`. Remove the override once a Prisma release ships a fixed `effect`. npm only applied the override to a freshly built lockfile, so `package-lock.json` was rebuilt (196 patch and minor updates within the existing ranges). `npm ls` labels the overridden `effect` "invalid"; that's an npm display quirk, and `npm ci` and `npm audit` accept it. Both audits (production and full) now report 0 vulnerabilities; the old `braces` issue via `eslint-config-next` is gone with the rebuilt lockfile.
 - Build warning on Vercel: `npm warn deprecated eslint@9.39.5` (ESLint 9 is out of support). Lint tooling only, not deployed. Upgrade to ESLint 10 once `eslint-config-next` supports it, together with the shared ESLint config (D-144, phase 5).
 
 ## Notes
@@ -96,4 +96,4 @@ All three: Node.js 22.x, region `arn1` (D-153, D-154), Ignored Build Step "Only 
 - 5.0: the proxy matcher skips `_next/static`, `_next/image` and `favicon.ico` (public build assets); `public/` files go through the guard, so storefront images are not served on the dashboard address.
 - 5.0: Vitest added now for T-AZ-05 (`npm test`, also in CI); `@types/node` raised from 20 to 22 because Vitest 5 needs it, matching Node 22.
 - 5.0: the old per-app `.env` files were copied to `.env.backup.api`, `.env.backup.storefront` and `.env.backup.dashboard` at the root (ignored by Git) and merged into one `.env`; delete the backups once the app runs.
-- 5.0: `npm audit --omit=dev` (2 Dec 2026) reports Next.js 16.0.0 to 16.4.4 as critical (several advisories, fixed in 16.4.5) and `effect` via `@prisma/config` as high. Both also affect `main`, and CI's blocking audit step (D-150) will fail until they're fixed. Upgrade Next in its own `fix/` branch.
+- 5.0: the Next.js and `effect` advisories found on 2 Dec 2026 were fixed on `main` by `fix/next-security` (PR #11, see Known gaps) and merged into this branch on 3 Dec 2026: Next 16.4.6 and the `effect` override moved to the single root `package.json`, and the lockfile was rebuilt. Both audits report 0 vulnerabilities.
