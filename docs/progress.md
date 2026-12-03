@@ -7,7 +7,7 @@ Next task: 5.0 (one app, two addresses; D-155), then 5.1 (route-handler wrapper)
 
 | Task | Description | Status | Branch | Tests |
 | --- | --- | --- | --- | --- |
-| 5.0 | One app, two addresses (D-155): code moved to the repository root, workspaces and Turborepo removed, address guard in `src/proxy.ts`, one Vercel project | In progress: docs updated 2 Dec 2026; code move next | `refactor/single-app` | T-AZ-05; lint, typecheck, `db:test`, build |
+| 5.0 | One app, two addresses (D-155): code moved to the repository root, workspaces and Turborepo removed, address guard in `src/proxy.ts`, one Vercel project | In progress: code moved 2 Dec 2026; Vercel move to one project next | `refactor/single-app` | T-AZ-05 unit tests 33/33; lint, typecheck, format:check, build; manual with `next start`: storefront address 200 on `/`, 404 on `/admin`, `/%61dmin` and `/api/v1/admin/*` (D-123 JSON); dashboard address `/` → 307 `/admin`, `/admin` 200, `/next.svg` 404; `127.0.0.1` 404; `dashboard_locale=ar` gives `lang="ar" dir="rtl"`. Not yet run: `db:test` and health 200 (Docker was off; health answered 503 on both addresses as expected) |
 
 ## Phase 4
 
@@ -92,4 +92,8 @@ All three: Node.js 22.x, region `arn1` (D-153, D-154), Ignored Build Step "Only 
 - 5.0: the address guard fails closed: any address other than `STOREFRONT_URL` and `DASHBOARD_URL` gets 404, including Vercel's per-deployment URLs. Check in phase 9 which address Vercel Cron and the Paymob webhook call, and that it is the storefront address.
 - 5.0: locally the dashboard is `http://admin.localhost:3000`; Chrome, Edge and Firefox send `*.localhost` to your own machine. Over plain HTTP the cookies drop the `__Host-` prefix (api-contracts section 4), but each still stays on its own address.
 - 5.0: the "Hello world" route (`apps/api/app/route.ts`) is deleted in the move; it would clash with the storefront's `/`.
-- 5.0: still to update once the code has moved and been checked: `README.md` (setup, addresses, deployment) and the Layout, Commands and Stack sections of `CLAUDE.md`.
+- 5.0: the guard's rules are a pure function in `src/platform/address-guard.ts` with Vitest tests next to it; `src/proxy.ts` only applies the result. Paths are decoded, lowercased and have repeated slashes collapsed before the check, so `/%61dmin`, `/ADMIN` and `//admin` are refused on the storefront address.
+- 5.0: the proxy matcher skips `_next/static`, `_next/image` and `favicon.ico` (public build assets); `public/` files go through the guard, so storefront images are not served on the dashboard address.
+- 5.0: Vitest added now for T-AZ-05 (`npm test`, also in CI); `@types/node` raised from 20 to 22 because Vitest 5 needs it, matching Node 22.
+- 5.0: the old per-app `.env` files were copied to `.env.backup.api`, `.env.backup.storefront` and `.env.backup.dashboard` at the root (ignored by Git) and merged into one `.env`; delete the backups once the app runs.
+- 5.0: `npm audit --omit=dev` (2 Dec 2026) reports Next.js 16.0.0 to 16.4.4 as critical (several advisories, fixed in 16.4.5) and `effect` via `@prisma/config` as high. Both also affect `main`, and CI's blocking audit step (D-150) will fail until they're fixed. Upgrade Next in its own `fix/` branch.

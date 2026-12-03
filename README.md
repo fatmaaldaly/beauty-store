@@ -1,14 +1,20 @@
 # Beauty Store
 
 A B2C beauty and cosmetics store for Egypt (prices in EGP), built as a portfolio project.
-One repository holds three Next.js apps and a shared package:
+It is one Next.js app served on two addresses (D-155): the shop on one, the staff dashboard on
+the other, so customer and staff sessions never share an address.
 
-| Folder            | What it is                                         | Local address         |
-| ----------------- | -------------------------------------------------- | --------------------- |
-| `apps/storefront` | Customer site                                      | http://localhost:3000 |
-| `apps/dashboard`  | Staff admin, English and Arabic (RTL)              | http://localhost:3001 |
-| `apps/api`        | Backend: Route Handlers, Prisma, business logic    | http://localhost:3002 |
-| `packages/shared` | Zod schemas, types and constants used by all three |                       |
+| Part                                  | Folder                                  | Local address                     |
+| ------------------------------------- | --------------------------------------- | --------------------------------- |
+| Storefront (customer site)            | `src/app/(store)`                       | http://localhost:3000             |
+| Dashboard (staff, English and Arabic) | `src/app/(admin)/admin`                 | http://admin.localhost:3000/admin |
+| API (route handlers)                  | `src/app/api/v1`                        | both addresses, see below         |
+| Business logic, database              | `src/modules`, `src/platform`, `prisma` |                                   |
+| Zod schemas, types, constants         | `src/shared`                            |                                   |
+
+`src/proxy.ts` decides which address serves which paths: the dashboard and `/api/v1/admin/*` only
+on the dashboard address, everything else only on the storefront address, and 404 for any other
+address (so `http://127.0.0.1:3000` doesn't work; use `localhost`).
 
 Requirements, architecture and decisions are in [`docs/`](docs/); start with
 [`docs/architecture.md`](docs/architecture.md) and [`docs/progress.md`](docs/progress.md).
@@ -19,12 +25,13 @@ Requirements, architecture and decisions are in [`docs/`](docs/); start with
 - **Git**
 - **Docker Desktop**, running. The local database, file storage and email inbox run in Docker
   through the Supabase CLI, which is installed with the project's npm packages.
+- A browser that sends `*.localhost` to your own machine: Chrome, Edge and Firefox do.
 
 ## First-time setup
 
-Run every command from the repository root unless a step says otherwise.
+Run every command from the repository root.
 
-1. **Clone and install** (installs all apps and packages at once):
+1. **Clone and install:**
 
    ```bash
    git clone https://github.com/fatmaaldaly/beauty-store.git
@@ -32,13 +39,11 @@ Run every command from the repository root unless a step says otherwise.
    npm install
    ```
 
-2. **Create your environment files** from the templates. The local values are already filled in;
+2. **Create your environment file** from the template. The local values are already filled in;
    blank values belong to features built in later phases and can stay empty for now.
 
    ```bash
-   cp apps/api/.env.example apps/api/.env
-   cp apps/storefront/.env.example apps/storefront/.env
-   cp apps/dashboard/.env.example apps/dashboard/.env
+   cp .env.example .env
    ```
 
    `.env` files are ignored by Git. Never commit one, and never give a secret a `NEXT_PUBLIC_` name
@@ -56,76 +61,67 @@ Run every command from the repository root unless a step says otherwise.
 4. **Create the database tables** and generate the Prisma client:
 
    ```bash
-   cd apps/api
    npx prisma migrate deploy
    npx prisma generate
-   cd ../..
    ```
 
    `migrate deploy` only applies the migrations already in the repository; it never creates new ones
-   or deletes data. The generated client (`apps/api/src/generated/`) is not committed, so run
+   or deletes data. The generated client (`src/generated/`) is not committed, so run
    `prisma generate` after every clone and every schema change.
 
 5. **Check the database** (optional, about 10 seconds):
 
    ```bash
-   npm run db:test -w @beauty/api
+   npm run db:test
    ```
 
    It should end with `0 failed`. See [Database test data](#database-test-data) before running it again.
 
-## Running the apps
+## Running the app
 
 ```bash
 npm run dev
 ```
 
-This starts all three apps. To start one app only: `npm run dev -w @beauty/api`
-(or `@beauty/storefront`, `@beauty/dashboard`).
-
 | Service                                     | Address                                                 |
 | ------------------------------------------- | ------------------------------------------------------- |
 | Storefront                                  | http://localhost:3000                                   |
-| Dashboard                                   | http://localhost:3001                                   |
-| API                                         | http://localhost:3002                                   |
+| Dashboard                                   | http://admin.localhost:3000 (redirects to `/admin`)     |
 | Supabase Studio (browse the database)       | http://127.0.0.1:54323                                  |
 | Mailpit (every email the app sends locally) | http://127.0.0.1:54324                                  |
 | PostgreSQL                                  | `127.0.0.1:54322`, user `postgres`, password `postgres` |
 
 ### Check it's running
 
-The health check confirms the API can reach the database. Call it on the API directly and through
-both frontends, which forward every `/api/*` request to the API (`API_INTERNAL_URL` in their `.env`):
+The health check confirms the app can reach the database. It answers on both addresses:
 
 ```bash
-curl http://localhost:3002/api/v1/health
 curl http://localhost:3000/api/v1/health
-curl http://localhost:3001/api/v1/health
+curl http://admin.localhost:3000/api/v1/health
 ```
 
 Each should print `{"status":"ok","database":"ok"}`. A `503` with `SERVICE_UNAVAILABLE` means the
-database isn't reachable (is Supabase running?); a plain-text `Internal Server Error` from port 3000
-or 3001 means the API app isn't running.
+database isn't reachable (is Supabase running?).
 
 When you're done, stop Supabase with `npx supabase stop`. Your data is kept for the next start.
 
 ## Everyday commands
 
-| Command                                | What it does                                                         |
-| -------------------------------------- | -------------------------------------------------------------------- |
-| `npm run lint`                         | ESLint in every app                                                  |
-| `npm run typecheck`                    | TypeScript checks in every app                                       |
-| `npm run build`                        | Production build of every app                                        |
-| `npm run format`                       | Format all files with Prettier                                       |
-| `npm run db:test -w @beauty/api`       | Check the database rules (constraints, triggers, Row Level Security) |
-| `npm install <package> -w @beauty/api` | Add a dependency to one app                                          |
-
-Local packages are referenced as `"@beauty/shared": "*"`; npm doesn't support `workspace:*`.
+| Command                 | What it does                                                         |
+| ----------------------- | -------------------------------------------------------------------- |
+| `npm run dev`           | Start the app in development mode                                    |
+| `npm run lint`          | ESLint                                                               |
+| `npm run typecheck`     | TypeScript checks                                                    |
+| `npm test`              | Unit tests (Vitest)                                                  |
+| `npm run build`         | Production build                                                     |
+| `npm run format`        | Format all files with Prettier                                       |
+| `npm run db:test`       | Check the database rules (constraints, triggers, Row Level Security) |
+| `npm install <package>` | Add a dependency                                                     |
 
 ### Database test data
 
 `db:test` inserts test rows and doesn't remove them, so a second run fails on duplicate data.
-Reset the **local** database first (in `apps/api`):
+Reset the **local** database first:
 
 ```bash
 npx prisma migrate reset --force
@@ -139,47 +135,44 @@ This deletes all data and reapplies the migrations. Only ever run it against the
 | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `open //./pipe/dockerDesktopLinuxEngine: The system cannot find the file specified`                     | Docker Desktop isn't running. Start it, wait until it's ready, then run `npx supabase start` again.                                                                                                                                                    |
 | `DockerLifecycleInspectError` right after starting Docker                                               | Docker wasn't fully started yet. Wait a minute and run the command again.                                                                                                                                                                              |
-| `Cannot resolve environment variable: DIRECT_URL`                                                       | `apps/api/.env` is missing or you're not in `apps/api`. Repeat setup step 2 and run Prisma commands from `apps/api`.                                                                                                                                   |
+| `Cannot resolve environment variable: DIRECT_URL`                                                       | `.env` is missing. Repeat setup step 2.                                                                                                                                                                                                                |
 | `Can't reach database server at 127.0.0.1:54322`                                                        | Supabase isn't running. Run `npx supabase start`.                                                                                                                                                                                                      |
-| `Error: API_INTERNAL_URL is not set` when starting the storefront or dashboard                          | That app's `.env` is missing. Repeat setup step 2.                                                                                                                                                                                                     |
+| Every page answers `500` with `STOREFRONT_URL is not set` or `DASHBOARD_URL is not set` in the terminal | `.env` is missing those values. Repeat setup step 2.                                                                                                                                                                                                   |
+| Every page answers `Not found`                                                                          | You're on an address the app doesn't serve, such as `127.0.0.1`. Use `localhost:3000` or `admin.localhost:3000`, matching `STOREFRONT_URL` and `DASHBOARD_URL`.                                                                                        |
 | `Ports are not available ... bind: An attempt was made to access a socket in a way forbidden` (Windows) | Windows has reserved the Supabase ports. Check with `netsh interface ipv4 show excludedportrange protocol=tcp`; if 54321-54325 is inside a range, run `net stop winnat` then `net start winnat` in an Administrator terminal and start Supabase again. |
-| Imports from `src/generated/prisma` not found                                                           | Run `npx prisma generate` in `apps/api`.                                                                                                                                                                                                               |
+| Imports from `src/generated/prisma` not found                                                           | Run `npx prisma generate`.                                                                                                                                                                                                                             |
 | `db:test` fails with `duplicate key value`                                                              | Test data from a previous run. Reset as shown in [Database test data](#database-test-data).                                                                                                                                                            |
 | Image pulls fail with `429 Too Many Requests` or `TLS handshake timeout`                                | Network or registry hiccup during the first start. Run `npx supabase start` again; it continues where it stopped.                                                                                                                                      |
 
 ## Deployment (demo)
 
-The demo runs on three private Vercel Hobby projects built from this repository, with the
+The demo runs on one private Vercel Hobby project built from this repository (D-155), with the
 database on the Supabase project `beauty-store-demo` (Stockholm). Vercel builds and deploys
 production whenever `main` changes; other branches are not built (CI checks them).
 
-| Vercel project                 | Root Directory    | Production environment variables                                                         |
-| ------------------------------ | ----------------- | ---------------------------------------------------------------------------------------- |
-| `beauty-store-api`             | `apps/api`        | `DATABASE_URL` (transaction pooler, port 6543), `DIRECT_URL` (session pooler, port 5432) |
-| `beauty-store-demo-storefront` | `apps/storefront` | `API_INTERNAL_URL`, `API_PROTECTION_BYPASS`, `NEXT_PUBLIC_SITE_URL`                      |
-| `beauty-store-demo-dashboard`  | `apps/dashboard`  | `API_INTERNAL_URL`, `API_PROTECTION_BYPASS`                                              |
+The project has **two domains**, both added under Settings → Domains: the storefront address and
+the dashboard address (for example `beauty-store-demo.vercel.app` and
+`beauty-store-demo-admin.vercel.app`).
 
-Settings shared by all three:
+| Setting                          | Value                                                                                                                                                                               |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Root Directory                   | the repository root                                                                                                                                                                 |
+| Node.js Version                  | 22.x, the same as CI                                                                                                                                                                |
+| Ignored Build Step               | "Only build production"                                                                                                                                                             |
+| Deployment Protection            | Vercel Authentication on "All Deployments" until phase 13 (D-151)                                                                                                                   |
+| Region                           | `arn1` (Stockholm), next to the database, set by `vercel.json` (D-153, D-154)                                                                                                       |
+| Production environment variables | `DATABASE_URL` (transaction pooler, port 6543), `DIRECT_URL` (session pooler, port 5432), `STOREFRONT_URL`, `DASHBOARD_URL` (`https://`, no trailing slash), `NEXT_PUBLIC_SITE_URL` |
 
-- **Node.js Version** 22.x, the same as CI.
-- **Ignored Build Step**: "Only build production".
-- **Deployment Protection**: Vercel Authentication on "All Deployments", so only signed-in
-  team members can open the sites (D-151).
-- **Region** `arn1` (Stockholm), next to the database, set by each app's `vercel.json` (D-153, D-154).
-- Environment variables are scoped to **Production** only; mark secrets as Sensitive.
+Environment variables are scoped to **Production** only; mark secrets as Sensitive.
+`NEXT_PUBLIC_SITE_URL` is read at build time; after changing it, redeploy. Any address other than
+`STOREFRONT_URL` and `DASHBOARD_URL`, including Vercel's per-deployment URLs, answers 404.
 
-How the pieces connect:
+Migrations are applied to the demo database by hand until phase 5 (D-152): run
+`npx prisma migrate deploy` with `DIRECT_URL` set to the demo's session pooler string.
 
-- The frontends forward `/api/*` to `API_INTERNAL_URL` (the API's production domain, `https://`,
-  no trailing slash) in `src/proxy.ts`, adding the API project's **Protection Bypass for
-  Automation** secret from `API_PROTECTION_BYPASS` as the `x-vercel-protection-bypass` header.
-  Check the domain yourself before using it: the secret is sent to whatever address is there.
-- `NEXT_PUBLIC_SITE_URL` and `API_INTERNAL_URL` are read at build time; after changing them, redeploy.
-- Migrations are applied to the demo database by hand until phase 5 (D-152): from `apps/api`,
-  run `npx prisma migrate deploy` with `DIRECT_URL` set to the demo's session pooler string.
-
-Check a deployment: in a private window, each site shows the Vercel login page; signed in,
-`https://<site>/api/v1/health` answers `{"status":"ok","database":"ok"}` on all three.
+Check a deployment: in a private window, each address shows the Vercel login page; signed in,
+`https://<address>/api/v1/health` answers `{"status":"ok","database":"ok"}` on both, the dashboard
+address opens `/admin`, and `/admin` on the storefront address answers `Not found`.
 
 ## Working on the project
 

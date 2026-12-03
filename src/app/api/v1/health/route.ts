@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import type { ErrorResponse, HealthResponse } from "@beauty/shared";
+import type { ErrorResponse, HealthResponse } from "@/shared";
 import { pingDatabase } from "@/platform/db";
 
 // Always run on request: a health check answered from a build-time file is useless.
