@@ -1,4 +1,4 @@
-# dependencies (any folder in the monorepo)
+# dependencies
 node_modules/
 
 # build output
@@ -7,7 +7,7 @@ out/
 build/
 dist/
 
-# Turborepo cache
+# Turborepo cache (removed in D-155; kept so an old local folder stays ignored)
 .turbo/
 
 # testing
@@ -18,7 +18,7 @@ coverage/
 next-env.d.ts
 
 # Prisma Client, rebuilt from the schema by `prisma generate`
-apps/api/src/generated/
+src/generated/
 
 # env files: real values never committed; the .example files are
 .env*
