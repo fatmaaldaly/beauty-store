@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
-import type { ErrorResponse } from "@/shared";
 import { addressesFromEnv, guard } from "@/platform/address-guard";
+import { AppError, errorResponse } from "@/platform/errors";
+import { newRequestId } from "@/platform/request-id";
 
 // Runs before every request (except build assets, see `matcher`) and lets
 // each address serve only its own part of the app (D-155). The rules are in
@@ -22,10 +23,7 @@ export function proxy(request: NextRequest) {
 
   // API paths get the standard error format (D-123); pages get plain text.
   if (pathname.startsWith("/api/")) {
-    return NextResponse.json<ErrorResponse>(
-      { error: { code: "NOT_FOUND", message: "Not found." } },
-      { status: 404 },
-    );
+    return errorResponse(new AppError("NOT_FOUND"), newRequestId());
   }
   return new NextResponse("Not found", { status: 404 });
 }

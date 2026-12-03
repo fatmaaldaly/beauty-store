@@ -144,7 +144,7 @@ The 80 cases below are grouped by area. Each describes the scenario and the expe
 | T-AU-08 | Admin deactivates a signed-in Staff member | That Staff member's next request gets `UNAUTHENTICATED` | I |
 | T-AU-09 | Admin with 2FA enabled signs in (Should) | Endpoints return `TWO_FACTOR_REQUIRED` until a valid code; recovery code works once | I |
 | T-AU-10 | Inspect session cookies | `__Host-` prefix, HttpOnly, Secure, SameSite=Lax, Path=/ | I, E |
-| T-AU-11 | Mutation with a foreign Origin; form-encoded body; admin route from the storefront Origin | All rejected with `ORIGIN_NOT_ALLOWED` before any effect | I |
+| T-AU-11 | Mutation with a foreign Origin; with no Origin; form-encoded body; admin route from the storefront Origin | All rejected with `ORIGIN_NOT_ALLOWED` before any effect (D-156) | I |
 
 ### Authorization (4)
 

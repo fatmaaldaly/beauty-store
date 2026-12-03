@@ -67,11 +67,11 @@ Every error, from every endpoint, has the same shape. Frontends decide what to s
 
 | HTTP | Code | When |
 | --- | --- | --- |
-| 400 | `MALFORMED_REQUEST` | Body isn't valid JSON, or the wrong content type |
+| 400 | `MALFORMED_REQUEST` | Body is sent as JSON but isn't valid JSON (a wrong content type is `ORIGIN_NOT_ALLOWED`, D-156) |
 | 401 | `UNAUTHENTICATED` | No valid session for an endpoint that needs one |
 | 401 | `TWO_FACTOR_REQUIRED` | Staff session exists but the 2FA step isn't completed (AD-16) |
 | 403 | `FORBIDDEN` | Signed in, but the role lacks the permission |
-| 403 | `ORIGIN_NOT_ALLOWED` | Request came from the wrong frontend or failed the CSRF check (D-076) |
+| 403 | `ORIGIN_NOT_ALLOWED` | A data-changing request with a missing or wrong `Origin`, or a `Content-Type` other than `application/json` (CSRF check, D-076, D-156) |
 | 404 | `NOT_FOUND` | Record doesn't exist, or belongs to someone else (object-level access, BE-03) |
 | 409 | `STALE_VERSION` | Admin edit based on an outdated `version` ("changed by someone else, reload") |
 | 409 | `INVALID_STATUS_TRANSITION` | Status change not allowed from the current status (FL-07) |
@@ -151,7 +151,7 @@ The `__Host-` prefix makes the browser refuse the cookie unless it is Secure, pa
 
 ### Rules on every request
 
-1. Check the `Origin` header against the route group's address (section 1). Requests that change data must also be `application/json` (CSRF, D-076).
+1. For requests that change data (POST, PUT, PATCH, DELETE): the `Origin` header must be present and match the route group's address (section 1), and the body must be `application/json`; otherwise 403 `ORIGIN_NOT_ALLOWED` (CSRF, D-076, D-156). GET and HEAD requests aren't Origin-checked, because browsers don't send `Origin` on same-site GETs.
 2. Resolve the session from the cookie: hash it, look it up, check expiry and, for staff, idle time and account status.
 3. Check the endpoint's permission (admin) or the record's owner (storefront).
 4. Validate the request with its Zod schema.
