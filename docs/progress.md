@@ -1,13 +1,23 @@
 # Progress
 
 Current phase: 5, Backend foundation (milestone M1)
-Next task: 5.0 (one app, two addresses; D-155), then 5.1 (route-handler wrapper)
+Next task: 5.1 (route-handler wrapper)
 
 ## Phase 5
 
 | Task | Description | Status | Branch | Tests |
 | --- | --- | --- | --- | --- |
-| 5.0 | One app, two addresses (D-155): code moved to the repository root, workspaces and Turborepo removed, address guard in `src/proxy.ts`, one Vercel project | In progress: code moved 2 Dec 2026; Vercel move to one project next | `refactor/single-app` | T-AZ-05 unit tests 33/33; lint, typecheck, format:check, build; manual with `next start`: storefront address 200 on `/`, 404 on `/admin`, `/%61dmin` and `/api/v1/admin/*` (D-123 JSON); dashboard address `/` → 307 `/admin`, `/admin` 200, `/next.svg` 404; `127.0.0.1` 404; `dashboard_locale=ar` gives `lang="ar" dir="rtl"`. Not yet run: `db:test` and health 200 (Docker was off; health answered 503 on both addresses as expected) |
+| 5.0 | One app, two addresses (D-155): code moved to the repository root, workspaces and Turborepo removed, address guard in `src/proxy.ts`, one Vercel project | Done, 3 Dec 2026 | `refactor/single-app` (PR #12), security fix `fix/next-security` (PR #11) | CI green on PR #12; deployed: both addresses ask for Vercel login when signed out; signed in, health 200 `{"status":"ok","database":"ok"}`, dashboard address redirects `/` to `/admin`, `/admin` on the storefront address answers `Not found`. Local: T-AZ-05 unit tests 33/33; lint, typecheck, format:check, build; manual with `next start`: storefront address 200 on `/`, 404 on `/admin`, `/%61dmin` and `/api/v1/admin/*` (D-123 JSON); dashboard address `/` → 307 `/admin`, `/admin` 200, `/next.svg` 404; `127.0.0.1` 404; `dashboard_locale=ar` gives `lang="ar" dir="rtl"`; `db:test` ran in CI on PR #12 |
+
+Task 5.0 done (3 Dec 2026): `main` deploys automatically to the one private Vercel project.
+
+### Demo deployment (since 5.0)
+
+| Project | Domains | Root Directory |
+| --- | --- | --- |
+| `beauty-store` (team "fatimaaldaly05-1935's projects") | `beauty-store-eg.vercel.app` (storefront, `STOREFRONT_URL`), `beauty-store-eg-admin.vercel.app` (dashboard, `DASHBOARD_URL`) | repository root |
+
+Node.js 22.x, region `arn1` (`vercel.json`, D-153, D-154), Ignored Build Step "Only build production", Deployment Protection "All Deployments" (D-151), environment variables scoped to Production only: `DATABASE_URL` (transaction pooler, 6543), `DIRECT_URL` (session pooler, 5432), `STOREFRONT_URL`, `DASHBOARD_URL`, `NEXT_PUBLIC_SITE_URL`. Same Supabase project `beauty-store-demo`. The three phase 4 projects below are deleted once the new one is checked.
 
 ## Phase 4
 
@@ -23,7 +33,7 @@ Next task: 5.0 (one app, two addresses; D-155), then 5.1 (route-handler wrapper)
 
 Phase 4 done (22 Oct 2026): `main` deploys automatically to the three private Vercel projects.
 
-### Demo deployment
+### Demo deployment (phase 4, replaced by 5.0)
 
 | Project | Domain | Root Directory |
 | --- | --- | --- |
@@ -97,3 +107,7 @@ All three: Node.js 22.x, region `arn1` (D-153, D-154), Ignored Build Step "Only 
 - 5.0: Vitest added now for T-AZ-05 (`npm test`, also in CI); `@types/node` raised from 20 to 22 because Vitest 5 needs it, matching Node 22.
 - 5.0: the old per-app `.env` files were copied to `.env.backup.api`, `.env.backup.storefront` and `.env.backup.dashboard` at the root (ignored by Git) and merged into one `.env`; delete the backups once the app runs.
 - 5.0: the Next.js and `effect` advisories found on 2 Dec 2026 were fixed on `main` by `fix/next-security` (PR #11, see Known gaps) and merged into this branch on 3 Dec 2026: Next 16.4.6 and the `effect` override moved to the single root `package.json`, and the lockfile was rebuilt. Both audits report 0 vulnerabilities.
+- 5.0: `beauty-store.vercel.app`, `beauty-store-admin.vercel.app` and `beauty-store-demo.vercel.app` belong to other Vercel accounts (public sites, checked 3 Dec 2026). Before choosing a `.vercel.app` name, open it signed out: a free name answers `404 DEPLOYMENT_NOT_FOUND`; our own sites show the Vercel login page.
+- 5.0: the first deploy's `DATABASE_URL` and `DIRECT_URL` held the local values (`127.0.0.1:54322`), so health answered 503 and the runtime log said `Can't reach database server at 127.0.0.1:54322`. Never import the local `.env` into Vercel; take the demo strings from Supabase → Connect. Sensitive Vercel variables can't be read back, so they can't be copied from another project either.
+- 5.0: health failures are explained in the runtime logs (project → Logs, line `Database ping failed:`), not in the build log.
+- 5.0: Vercel's per-deployment address (`beauty-store-<hash>-….vercel.app`) answers `Not found`, so the deploy screen's preview shows "Not found". That is the address guard working, not an error.
