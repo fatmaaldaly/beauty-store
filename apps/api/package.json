@@ -14,7 +14,7 @@
     "@beauty/shared": "*",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "7.10",
-    "next": "16.4.0",
+    "next": "16.4.6",
     "pg": "^8.23.1"
   },
   "devDependencies": {
@@ -23,7 +23,7 @@
     "@types/react": "^19",
     "dotenv": "^17.4.2",
     "eslint": "^9",
-    "eslint-config-next": "16.4.0",
+    "eslint-config-next": "16.4.6",
     "prisma": "7.10",
     "typescript": "^5"
   }
