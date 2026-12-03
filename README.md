@@ -151,8 +151,8 @@ database on the Supabase project `beauty-store-demo` (Stockholm). Vercel builds 
 production whenever `main` changes; other branches are not built (CI checks them).
 
 The project has **two domains**, both added under Settings → Domains: the storefront address and
-the dashboard address (for example `beauty-store-demo.vercel.app` and
-`beauty-store-demo-admin.vercel.app`).
+the dashboard address: `beauty-store-eg.vercel.app` and `beauty-store-eg-admin.vercel.app`.
+Copy `DATABASE_URL` and `DIRECT_URL` from Supabase → Connect, never from your local `.env`.
 
 | Setting                          | Value                                                                                                                                                                               |
 | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
