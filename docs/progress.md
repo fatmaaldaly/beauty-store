@@ -1,14 +1,14 @@
 # Progress
 
 Current phase: 5, Backend foundation (milestone M1)
-Next task: 5.1 (route-handler wrapper)
+Current task: 5.1 (route-handler wrapper), step D (Zod validation) next, then E (session and permission hooks)
 
 ## Phase 5
 
 | Task | Description | Status | Branch | Tests |
 | --- | --- | --- | --- | --- |
 | 5.0 | One app, two addresses (D-155): code moved to the repository root, workspaces and Turborepo removed, address guard in `src/proxy.ts`, one Vercel project | Done, 3 Dec 2026 | `refactor/single-app` (PR #12), security fix `fix/next-security` (PR #11) | CI green on PR #12; deployed: both addresses ask for Vercel login when signed out; signed in, health 200 `{"status":"ok","database":"ok"}`, dashboard address redirects `/` to `/admin`, `/admin` on the storefront address answers `Not found`. Local: T-AZ-05 unit tests 33/33; lint, typecheck, format:check, build; manual with `next start`: storefront address 200 on `/`, 404 on `/admin`, `/%61dmin` and `/api/v1/admin/*` (D-123 JSON); dashboard address `/` → 307 `/admin`, `/admin` 200, `/next.svg` 404; `127.0.0.1` 404; `dashboard_locale=ar` gives `lang="ar" dir="rtl"`; `db:test` ran in CI on PR #12 |
-| 5.1 | Route-handler wrapper: request ID, Origin and JSON check, session and permission hooks, Zod validation, error mapping (D-121 to D-123, D-156) | In progress: steps A (error catalog, `AppError`, `errorResponse`), B (`route()`, request IDs, data envelope), C (Origin and JSON check) and F (health on the wrapper) done 3 Dec 2026; D (Zod validation) and E (session and permission hooks) next | `feat/route-wrapper` | 108 unit tests: T-SY-03 (no leak, request ID), T-AU-11 (51 cases: foreign, missing, `null` and look-alike Origins; store Origin on admin routes; form, text and missing Content-Type; all four mutation methods; handler never runs), request ID on every response; lint, typecheck, format:check, build; manual with `next start`: health 503 and the guard's 404 carry `X-Request-Id` and the same `requestId` |
+| 5.1 | Route-handler wrapper: request ID, Origin and JSON check, session and permission hooks, Zod validation, error mapping (D-121 to D-123, D-156) | In progress: steps A (error catalog, `AppError`, `errorResponse`), B (`route()`, request IDs, data envelope), C (Origin and JSON check) and F (health on the wrapper) done 3 Dec 2026; D (Zod validation) and E (session and permission hooks) next; then a pull request | `feat/route-wrapper` (3 commits so far, not pushed) | 108 unit tests: T-SY-03 (no leak, request ID), T-AU-11 (51 cases: foreign, missing, `null` and look-alike Origins; store Origin on admin routes; form, text and missing Content-Type; all four mutation methods; handler never runs), request ID on every response; lint, typecheck, format:check, build; manual with `next start`: health 503 and the guard's 404 carry `X-Request-Id` and the same `requestId` |
 
 Task 5.0 done (3 Dec 2026): `main` deploys automatically to the one private Vercel project.
 
@@ -112,3 +112,10 @@ All three: Node.js 22.x, region `arn1` (D-153, D-154), Ignored Build Step "Only 
 - 5.0: the first deploy's `DATABASE_URL` and `DIRECT_URL` held the local values (`127.0.0.1:54322`), so health answered 503 and the runtime log said `Can't reach database server at 127.0.0.1:54322`. Never import the local `.env` into Vercel; take the demo strings from Supabase → Connect. Sensitive Vercel variables can't be read back, so they can't be copied from another project either.
 - 5.0: health failures are explained in the runtime logs (project → Logs, line `Database ping failed:`), not in the build log.
 - 5.0: Vercel's per-deployment address (`beauty-store-<hash>-….vercel.app`) answers `Not found`, so the deploy screen's preview shows "Not found". That is the address guard working, not an error.
+- 5.1: D-156 (3 Dec 2026) settles which requests get the Origin and JSON check: POST, PUT, PATCH and DELETE (any method except GET, HEAD and OPTIONS) in the `store` and `admin` groups; a wrong `Content-Type` is `ORIGIN_NOT_ALLOWED`, and `MALFORMED_REQUEST` is only for unparseable JSON. `integrations` and `health` routes aren't Origin-checked: webhooks and the daily job must verify a signature or secret instead (phase 9).
+- 5.1: files: error catalog `src/shared/errors.ts` (`ERROR_CODES`, 26 codes with status and default message; `ErrorResponse` now has `details` and a required `requestId`); `src/platform/errors.ts` (`AppError`, `errorResponse`); `src/platform/request-id.ts`; `src/platform/route.ts` (`route()`); `src/platform/origin-check.ts`. Tests sit next to each file (`*.test.ts`).
+- 5.1: a route returns plain data (sent as `{ "data": ... }`, status 200, `Cache-Control: no-store`) or a ready `Response` for its own shape (health check, later webhooks). Endpoints that may be cached return their own `Response`.
+- 5.1: unexpected errors are logged with `console.error("[req_...] Unexpected error:", error)` until task 4 of this phase adds Pino and Sentry; the client only sees `INTERNAL_ERROR` and the request ID.
+- 5.1: `errorResponse` sets `X-Request-Id` itself, so errors from the address guard (`proxy.ts`) carry it too, not only those from `route()`.
+- 5.1: a `Response` from `Response.redirect()` or `fetch()` has read-only headers; `route()` copies a returned `Response` before adding `X-Request-Id` (a test caught the `TypeError: immutable`).
+- 5.1: `vitest.config.ts` maps `@/` to `src/` like `tsconfig.json`, so tests import the same way as the app.
