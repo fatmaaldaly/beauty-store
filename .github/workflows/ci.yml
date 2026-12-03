@@ -39,8 +39,6 @@ jobs:
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
       DIRECT_URL: postgresql://postgres:postgres@localhost:5432/postgres
-      # The frontends' next.config.ts throws without it (task 4.5). Nothing listens there in CI.
-      API_INTERNAL_URL: http://localhost:3002
 
     steps:
       - uses: actions/checkout@v7
@@ -58,17 +56,16 @@ jobs:
 
       # The client in src/generated/ is gitignored, and typecheck needs it.
       - run: npx prisma generate
-        working-directory: apps/api
 
       - run: npm run format:check
       - run: npm run lint
       - run: npm run typecheck
+      - run: npm test
 
       # Migrations from an empty database, then the constraint tests,
       # including the Row Level Security check (T-SY-05).
       - run: npx prisma migrate deploy
-        working-directory: apps/api
-      - run: npm run db:test -w @beauty/api
+      - run: npm run db:test
 
       - run: npm run build
 

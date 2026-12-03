@@ -4,26 +4,26 @@ Oct 8, 2026 · @Fatma
 
 ## 1. Summary
 
-The platform is three Next.js apps in one TypeScript monorepo: a customer storefront, an admin dashboard, and an API app that holds all business logic. The API is the only component that touches the database, the file storage and the external services. It runs as a modular monolith on Vercel, with PostgreSQL and image storage on Supabase, Paymob for card payments, Resend for email and Sentry for error tracking, all on free plans (D-065 to D-088 in the PRD).
+The platform is one Next.js app in TypeScript (D-155): a customer storefront, an admin dashboard and an API under `/api/v1`, with all business logic in server-side modules. The storefront and the dashboard are served on two different addresses from the same deployment, so their sessions stay separate. Only the server-side modules touch the database, the file storage and the external services. It runs as a modular monolith on Vercel, with PostgreSQL and image storage on Supabase, Paymob for card payments, Resend for email and Sentry for error tracking, all on free plans (D-065 to D-088 in the PRD).
 
-This document describes how the parts fit together. It was approved on 8 October 2026, including the tooling choices in section 9. The database schema and the API endpoint contracts are designed in phase 3.
+This document describes how the parts fit together. It was approved on 8 October 2026, including the tooling choices in section 9, and updated on 2 December 2026 for the move from three apps to one (D-155). The database schema and the API endpoint contracts are designed in phase 3.
 
 ### Architecture principles
 
-1. **One owner of data and rules.** Only the API app reads or writes the database. Frontends never connect to Supabase directly (D-088).
+1. **One owner of data and rules.** Only repositories read or write the database, and only services call repositories. Pages and route handlers go through services; browsers never connect to Supabase directly (D-088, D-155).
 2. **The server decides.** Prices, totals, stock, permissions and payment status are always computed or verified on the server (R-001 to R-003).
 3. **Thin edges, plain core.** Route handlers only translate HTTP. Business logic lives in framework-independent services that can be tested without Next.js (D-071).
 4. **Every external service sits behind an interface.** Payments, email, file storage and error reporting each have a small interface with one adapter per provider, so a client can switch providers by writing one adapter (D-077, D-085, D-086).
-5. **One contract, written once.** Shared Zod schemas define every request and response; the API validates with them, the frontends use their types, and the OpenAPI documentation is generated from them (D-069).
+5. **One contract, written once.** Shared Zod schemas define every request and response; route handlers validate with them, pages and forms use their types, and the OpenAPI documentation is generated from them (D-069).
 6. **Free now, paid later by configuration.** Nothing in the code depends on a free-tier workaround except settings, such as the order-expiry schedule (D-084).
 
 ## 2. System overview
 
-Browsers reach only their own frontend; the API is the single gateway to data and external services.
+Shoppers' browsers reach only the storefront address and staff browsers only the dashboard address; the server-side services are the single gateway to data and external services. The diagram below predates D-155: its three apps are now one app served on two addresses.
 
 &#91;embedded content: system overview · 3 apps, 1 API, 5 external services\]
 
-The one exception is payment: the shopper's browser is redirected to Paymob's hosted page, so card details never pass through our apps (D-079). All three apps also report errors to Sentry; only the API's link is drawn.
+The one exception is payment: the shopper's browser is redirected to Paymob's hosted page, so card details never pass through our app (D-079). The app also reports errors to Sentry.
 
 ## 3. Components and responsibilities
 
@@ -31,38 +31,45 @@ Each component has one job. Anything not listed for a component is not its respo
 
 | Component | Responsible for | Not responsible for | Talks to |
 | --- | --- | --- | --- |
-| Storefront (`apps/storefront`) | Customer pages rendered on the server for SEO and speed; cart UI; checkout form; redirect to the payment page; proxying `/api/*` to the API (D-072) | Prices, stock checks, payment status, permissions | API app only |
-| Dashboard (`apps/dashboard`) | Staff screens in English and Arabic (RTL); forms and tables; hiding actions a role can't use (convenience only); proxying `/api/*` | Enforcing permissions, calculating revenue or stock | API app only |
-| API app (`apps/api`) | Authentication and sessions; permission checks; validation; all business rules; database transactions; calling external services; receiving webhooks; scheduled jobs | Rendering pages | Database, storage, Paymob, Resend, Sentry |
-| Shared package (`packages/shared`) | Zod schemas for every request and response; shared types; constants such as order statuses, permission names and governorate codes | Any runtime logic that needs a server or database | Imported by all three apps |
-| Supabase PostgreSQL | Durable data with foreign keys, unique constraints and row locks | Business rules (they live in the API) | API app only (D-088) |
-| Supabase Storage | Product and banner images in fixed WebP sizes; public read access | Deciding who may upload | API app writes; browsers read public image URLs |
-| Paymob | Hosted card (and later wallet) payment page; signed webhooks; refunds; status lookups | Order logic | API app through the `PaymentProvider` adapter; shoppers' browsers on its hosted page |
-| Resend | Delivering transactional emails | Deciding when to send | API app through the `EmailSender` adapter |
-| Sentry | Collecting unhandled errors from all three apps | Business logging | All three apps |
-| Vercel Cron | Calling the protected daily job endpoint | Running the job logic | API app |
+| Address guard (`src/proxy.ts`) | Sending each request to the right part of the app by address: dashboard pages and `/api/v1/admin/*` only on the dashboard address, everything else only on the storefront address; 404 for anything else and for unknown addresses (D-155) | Sessions, permissions (they're checked again in the handlers and pages) | Nothing; runs before every request |
+| Storefront pages (`src/app/(store)`) | Customer pages rendered on the server for SEO and speed, reading through services; cart UI; checkout form; redirect to the payment page | Prices, stock checks, payment status, permissions | Services (reads); `/api/v1/store/*` (changes) |
+| Dashboard pages (`src/app/(admin)/admin`) | Staff screens in English and Arabic (RTL); forms and tables; checking the staff session and permission before reading through a service; hiding actions a role can't use (convenience only) | Calculating revenue or stock | Services (reads); `/api/v1/admin/*` (changes) |
+| Route handlers (`src/app/api/v1`) | Authentication and sessions; permission checks; validation; translating HTTP to service calls; receiving webhooks; the scheduled job | Business rules, rendering pages | Services |
+| Modules (`src/modules`) and platform (`src/platform`) | All business rules; database transactions; calling external services through adapters | Reading HTTP requests or cookies | Database, storage, Paymob, Resend, Sentry |
+| Shared schemas (`src/shared`) | Zod schemas for every request and response; shared types; constants such as order statuses, permission names and governorate codes | Any runtime logic that needs a server or database | Imported by pages, route handlers and services |
+| Supabase PostgreSQL | Durable data with foreign keys, unique constraints and row locks | Business rules (they live in the services) | Repositories only (D-088) |
+| Supabase Storage | Product and banner images in fixed WebP sizes; public read access | Deciding who may upload | The app writes; browsers read public image URLs |
+| Paymob | Hosted card (and later wallet) payment page; signed webhooks; refunds; status lookups | Order logic | The app through the `PaymentProvider` adapter; shoppers' browsers on its hosted page |
+| Resend | Delivering transactional emails | Deciding when to send | The app through the `EmailSender` adapter |
+| Sentry | Collecting unhandled errors from the app | Business logging | The app |
+| Vercel Cron | Calling the protected daily job endpoint | Running the job logic | The app |
 
 ## 4. Code structure
 
-One repository holds three apps and one shared package (D-067). Inside the API, code is grouped by business module, and each module has the same three layers.
+One repository holds one Next.js app (D-155). Business code is grouped by module, and each module has the same three layers.
 
-### Monorepo layout
+### Repository layout
 
 ```
 beauty-store/
-├── apps/
-│   ├── storefront/          Next.js: customer pages
-│   ├── dashboard/           Next.js: staff pages, English/Arabic
-│   └── api/                 Next.js: Route Handlers only
-│       ├── app/api/v1/...   thin route handlers (HTTP in, HTTP out)
-│       ├── src/modules/     business modules (below)
-│       ├── src/platform/    db client, auth, errors, logging, adapters
-│       └── prisma/          schema.prisma, migrations, seed
-├── packages/
-│   └── shared/              Zod schemas, types, constants
-├── supabase/                local Supabase CLI configuration
-└── docs/                    architecture notes, OpenAPI output, runbooks
+├── src/
+│   ├── app/
+│   │   ├── (store)/              storefront pages, own root layout (English, LTR)
+│   │   ├── (admin)/admin/        dashboard pages, own root layout (English/Arabic, RTL)
+│   │   └── api/v1/...            thin route handlers (HTTP in, HTTP out)
+│   ├── proxy.ts                  address guard: which address serves which paths
+│   ├── modules/                  business modules (below)
+│   ├── platform/                 db client, auth, errors, logging, adapters
+│   ├── shared/                   Zod schemas, types, constants
+│   ├── i18n/  components/        dashboard translations setup, UI components
+│   └── generated/                Prisma client (not committed)
+├── prisma/                       schema.prisma, migrations, seed
+├── messages/                     dashboard translations (en.json, ar.json)
+├── supabase/                     local Supabase CLI configuration
+└── docs/                         architecture notes, OpenAPI output, runbooks
 ```
+
+The two route groups have separate root layouts, so moving between the storefront and the dashboard is a full page load and dashboard code never reaches the storefront's JavaScript.
 
 ### API modules
 
@@ -88,16 +95,18 @@ beauty-store/
 
 | Layer | File example | Does | Never does |
 | --- | --- | --- | --- |
-| Route handler | `app/api/v1/orders/route.ts` | Reads the request, resolves the session, checks the permission, validates with Zod, calls a service, maps the result or error to HTTP | Business rules, database queries |
+| Route handler | `src/app/api/v1/admin/orders/route.ts` | Reads the request, resolves the session, checks the permission, validates with Zod, calls a service, maps the result or error to HTTP | Business rules, database queries |
 | Service | `modules/orders/order.service.ts` | Business rules and transactions, e.g. `placeOrder`, `cancelOrder` | Read HTTP requests or cookies |
 | Repository | `modules/orders/order.repository.ts` | Prisma queries, including the raw `SELECT ... FOR UPDATE` row lock for stock | Decide business outcomes |
 
 ### Dependency rules
 
-- Route handlers call services; services call repositories and adapters. Never the other way around.
+- Route handlers and server-rendered pages call services; services call repositories and adapters. Never the other way around.
+- Pages and route handlers never import a repository, the database client or the generated Prisma client; an ESLint import rule enforces this (D-155).
+- A dashboard page checks the staff session and the named permission with the same helper as the admin route handlers before it calls a service. A storefront page that shows a customer's own data resolves the customer session first and passes it to the service, which checks ownership (R-003).
 - A module uses another module only through its service, never its repository. For example, `orders` asks `inventory.service` to reserve stock rather than writing stock rows itself.
 - External services are reached only through interfaces in `src/platform/adapters`: `PaymentProvider`, `EmailSender`, `FileStorage`, `ErrorReporter`.
-- `packages/shared` imports nothing from the apps.
+- `src/shared` imports nothing from the rest of `src/`, so it stays safe to use in browser code.
 
 ## 5. Key runtime flows
 
@@ -105,17 +114,18 @@ Three flows show how the parts cooperate. The full user journeys are in PRD sect
 
 ### 5.1 An authenticated staff request
 
-The browser only ever talks to the dashboard's own address, so the session cookie is first-party (D-072). Every check happens in the API.
+The staff browser only ever talks to the dashboard address, so the staff session cookie belongs to that address alone (D-072, D-155). Every check happens on the server.
 
 ```mermaid
 sequenceDiagram
     participant B as Staff browser
-    participant D as Dashboard (Next.js)
-    participant A as API route handler
+    participant G as Address guard (proxy.ts)
+    participant A as Admin route handler
     participant S as Orders service
     participant DB as PostgreSQL
-    B->>D: POST /api/v1/orders/1042/ship (cookie, JSON)
-    D->>A: Forward request unchanged (rewrite)
+    B->>G: POST /api/v1/admin/orders/1042/transitions (cookie, JSON)
+    G->>G: Dashboard address and admin path? Otherwise 404
+    G->>A: Continue
     A->>A: Check Origin header and JSON content type
     A->>DB: Look up session by hashed cookie value
     DB-->>A: Staff member, role, active
@@ -124,11 +134,10 @@ sequenceDiagram
     A->>S: shipOrder(orderId, tracking, actor)
     S->>DB: Transaction: check status Processing, update, write history and audit log
     S-->>A: Updated order
-    A-->>D: 200 with order JSON
-    D-->>B: 200
+    A-->>B: 200 with order JSON
 ```
 
-If any check fails, the API returns the shared error format: 401 for no valid session, 403 for a missing permission, 404 for a record the user may not see, 409 for an invalid status change, and 422 for validation errors.
+If any check fails, the route handler returns the shared error format: 401 for no valid session, 403 for a missing permission, 404 for a record the user may not see, 409 for an invalid status change, and 422 for validation errors.
 
 ### 5.2 Checkout with a card payment
 
@@ -180,7 +189,7 @@ These apply to every module and are built once, in the backend foundation phase,
 | Concern | Approach | Decisions |
 | --- | --- | --- |
 | Sessions | Random session ID in an HttpOnly, Secure, SameSite=Lax cookie; only its hash stored in the database; new ID at every login; customer sessions 30 days renewed while active, staff per AD-01 | D-073, D-075 |
-| Customer vs staff separation | Separate account tables and session types; cookies separated by frontend address | D-042, D-072 |
+| Customer vs staff separation | Separate account tables and session types; the storefront and the dashboard on separate addresses, so each cookie lives only on its own address; admin routes read only the staff cookie, storefront routes only the customer cookie | D-042, D-072, D-155 |
 | Authentication code | Own layer using vetted libraries for password hashing (Argon2id), Google OAuth and TOTP | D-074 |
 | Authorization | Every admin route declares a named permission; roles map to permission lists in one file; customer routes check record ownership and return 404 for others' records | D-041, BE-03 |
 | Forged requests (CSRF) | SameSite=Lax cookies, JSON-only mutations, Origin header check | D-076 |
@@ -193,9 +202,9 @@ These apply to every module and are built once, in the backend foundation phase,
 | Time | Stored in UTC; displayed and grouped in Africa/Cairo | D-045 |
 | Dashboard languages | All interface text from translation files; `lang` and `dir` set from the staff member's saved language; logical CSS classes only | D-003, D-004, AD-15 |
 | Logging | Structured JSON logs with a request ID; no passwords, tokens or full cookies in logs | BE-14 |
-| Error tracking | Sentry in all three apps, with personal data scrubbed before sending | D-087 |
+| Error tracking | Sentry in the app, with personal data scrubbed before sending | D-087 |
 | Audit | Sensitive admin actions recorded by the service that performs them, inside the same transaction | D-044, BE-13 |
-| Supabase lockdown | Public Data API off or restricted; Row Level Security on every table with no access rules; secret keys only in the API app | D-088 |
+| Supabase lockdown | Public Data API off or restricted; Row Level Security on every table with no access rules; secret keys only in server-side code | D-088 |
 
 ## 7. Environments, configuration and deployment
 
@@ -205,7 +214,7 @@ There are two environments: your machine and one deployed demo (D-061). Code onl
 
 |  | Local development | Deployed demo |
 | --- | --- | --- |
-| Apps | All three via one command from the monorepo root | Three Vercel Hobby projects from the same repository (D-082) |
+| App | `npm run dev` from the repository root; storefront on `localhost:3000`, dashboard on `admin.localhost:3000` | One Vercel Hobby project with two addresses: the storefront's and the dashboard's (D-082, D-155) |
 | Database | Supabase CLI local stack in Docker | Supabase Free project, Stockholm `eu-north-1` (D-083, D-153) |
 | Images | Supabase CLI local storage | Supabase Storage bucket (D-086) |
 | Payments | Paymob test keys; a tunnel tool forwards test webhooks to your machine | Paymob test keys (D-005) |
@@ -215,23 +224,23 @@ There are two environments: your machine and one deployed demo (D-061). Code onl
 
 ### Configuration
 
-All secrets come from environment variables; the repository contains only `.env.example` files listing the names. Variables starting with `NEXT_PUBLIC_` reach the browser, so no secret ever uses that prefix.
+All secrets come from environment variables; the repository contains only a `.env.example` file listing the names. Variables starting with `NEXT_PUBLIC_` reach the browser, so no secret ever uses that prefix.
 
-| App | Variables (names only) |
+| Kind | Variables (names only) |
 | --- | --- |
-| API | `DATABASE_URL` (pooled), `DIRECT_URL` (migrations), `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `PAYMOB_SECRET_KEY`, `PAYMOB_PUBLIC_KEY`, `PAYMOB_HMAC_SECRET`, `PAYMOB_CARD_INTEGRATION_ID`, `RESEND_API_KEY`, `EMAIL_FROM`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `CRON_SECRET`, `STOREFRONT_URL`, `DASHBOARD_URL`, `SENTRY_DSN` |
-| Storefront | `API_INTERNAL_URL` (rewrite target), `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_IMAGE_BASE_URL`, `SENTRY_DSN` |
-| Dashboard | `API_INTERNAL_URL`, `SENTRY_DSN` |
+| Server only | `DATABASE_URL` (pooled), `DIRECT_URL` (migrations), `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `PAYMOB_SECRET_KEY`, `PAYMOB_PUBLIC_KEY`, `PAYMOB_HMAC_SECRET`, `PAYMOB_CARD_INTEGRATION_ID`, `RESEND_API_KEY`, `EMAIL_FROM`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `CRON_SECRET`, `SENTRY_DSN` |
+| Addresses (server only) | `STOREFRONT_URL` and `DASHBOARD_URL`: used by the address guard, the Origin checks and links in emails (D-121, D-155) |
+| Browser | `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_IMAGE_BASE_URL` |
 
-The API checks all its variables at startup with a Zod schema and refuses to start if one is missing, so a misconfigured deployment fails immediately instead of at the first payment.
+The app checks all its variables at startup with a Zod schema and refuses to start if one is missing, so a misconfigured deployment fails immediately instead of at the first payment.
 
 ### Deployment pipeline
 
-1. Every push and pull request runs CI (GitHub Actions): install, lint, type-check, unit and integration tests against a temporary PostgreSQL, and a production build of all three apps.
-2. Merging to `main` runs database migrations against the demo database (`prisma migrate deploy` using `DIRECT_URL`), then Vercel deploys the three apps. Built in phase 5; until then migrations are applied by hand (D-152).
+1. Every push and pull request runs CI (GitHub Actions): install, lint, type-check, unit and integration tests against a temporary PostgreSQL, and a production build of the app.
+2. Merging to `main` runs database migrations against the demo database (`prisma migrate deploy` using `DIRECT_URL`), then Vercel deploys the app. Built in phase 5; until then migrations are applied by hand (D-152).
 3. Migrations must be backward-compatible with the previous app version (add first, remove later), because the old code runs briefly against the new schema.
 4. Rollback: redeploy the previous Vercel deployment; schema changes are rolled forward with a new migration, never by editing an applied one.
-5. Branch preview deployments are turned off for the API so nothing but `main` can write to the single demo database.
+5. Branch preview deployments are turned off so nothing but `main` can write to the single demo database. (Previews would also be refused by the address guard, which only serves the two known addresses.)
 
 ### Scheduled job
 
@@ -252,7 +261,7 @@ The free plans comfortably cover a portfolio demo. The table lists every limit t
 | Commercial use | Vercel Hobby is personal and non-commercial only | Can't host a client store | Client projects move to a paid plan (section 10) |
 | Cold starts | Serverless functions start slowly after idle time | First request after a pause is slower | Accepted for the demo (D-058); performance targets measured on paid-equivalent settings |
 | Connection limits | Serverless functions open many short connections | Database connection errors under load | Pooled connection string for the app (D-083) |
-| Function region | Functions far from the database add latency to every query | Slow API | Deploy all three apps' functions in the same European region as the database (D-153, D-154) |
+| Function region | Functions far from the database add latency to every query | Slow API | Deploy the app's functions in the same European region as the database (D-153, D-154) |
 
 ## 9. Tooling choices (approved)
 
@@ -260,8 +269,8 @@ These smaller choices complete the architecture. Each is a widely used default f
 
 | ID | Area | Recommendation | Why |
 | --- | --- | --- | --- |
-| D-089 | Monorepo tooling | pnpm workspaces + Turborepo | pnpm links the shared package into all apps; Turborepo runs lint, test and build across apps and skips work that hasn't changed |
-| D-090 | Framework version | Latest stable Next.js and React at setup, TypeScript strict mode in every package | One version across all three apps avoids subtle differences |
+| D-089 | Monorepo tooling | pnpm workspaces + Turborepo | pnpm links the shared package into all apps; Turborepo runs lint, test and build across apps and skips work that hasn't changed. Replaced: npm (D-143), then one app with no workspaces or Turborepo (D-155) |
+| D-090 | Framework version | Latest stable Next.js and React at setup, TypeScript strict mode | One version across the codebase avoids subtle differences |
 | D-091 | Styling and components | Tailwind CSS with logical (RTL-safe) classes; shadcn/ui components built on accessible Radix primitives | Components are copied into the project, so they're fully editable; accessibility comes built in |
 | D-092 | Dashboard translations | next-intl, with the language taken from the staff member's saved preference | Designed for the Next.js App Router; handles messages, plurals, dates and numbers |
 | D-093 | Dashboard data fetching and forms | TanStack Query for server data; React Hook Form with the shared Zod schemas | Caching, loading and error states handled consistently; the same validation rules as the API |
@@ -270,7 +279,7 @@ These smaller choices complete the architecture. Each is a widely used default f
 | D-096 | Logging | Pino for structured JSON logs | Lightweight and fast; easy to add the request ID to every line |
 | D-097 | Testing tools | Vitest for unit and integration tests; Playwright for end-to-end and accessibility checks (with axe) | Details come in the testing strategy; named now so the repository is set up for them |
 | D-098 | CI | GitHub Actions running lint, type-check, tests and build on every push | Free for public repositories; blocks broken builds from reaching the demo |
-| D-099 | Code quality | ESLint and Prettier; one shared config package | Consistent style across the monorepo |
+| D-099 | Code quality | ESLint and Prettier; one config at the repository root (D-155) | Consistent style across the codebase |
 
 ## 10. Adapting the platform for a real client
 

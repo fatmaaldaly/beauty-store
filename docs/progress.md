@@ -1,7 +1,13 @@
 # Progress
 
 Current phase: 5, Backend foundation (milestone M1)
-Next task: 5.1 (route-handler wrapper)
+Next task: 5.0 (one app, two addresses; D-155), then 5.1 (route-handler wrapper)
+
+## Phase 5
+
+| Task | Description | Status | Branch | Tests |
+| --- | --- | --- | --- | --- |
+| 5.0 | One app, two addresses (D-155): code moved to the repository root, workspaces and Turborepo removed, address guard in `src/proxy.ts`, one Vercel project | In progress: code moved 2 Dec 2026; Vercel move to one project next | `refactor/single-app` | T-AZ-05 unit tests 33/33; lint, typecheck, format:check, build; manual with `next start`: storefront address 200 on `/`, 404 on `/admin`, `/%61dmin` and `/api/v1/admin/*` (D-123 JSON); dashboard address `/` → 307 `/admin`, `/admin` 200, `/next.svg` 404; `127.0.0.1` 404; `dashboard_locale=ar` gives `lang="ar" dir="rtl"`. Not yet run: `db:test` and health 200 (Docker was off; health answered 503 on both addresses as expected) |
 
 ## Phase 4
 
@@ -82,3 +88,12 @@ All three: Node.js 22.x, region `arn1` (D-153, D-154), Ignored Build Step "Only 
 - 4.7: `NEXT_PUBLIC_SITE_URL` is copied into the browser code at build time; if the storefront domain changes, update it and redeploy.
 - 4.7: on Vercel the response has no `x-middleware-rewrite` header, so the API address stays private (D-072); the bypass header is not echoed either.
 - 4.7: `apps/api/app/route.ts` is the `--api` template's "Hello world" route at `/`; remove it in phase 5.
+- 5.0: D-155 makes the phase 4 notes about `API_INTERNAL_URL`, `API_PROTECTION_BYPASS`, the `/api/*` forwarding proxy, `x-middleware-rewrite`, Turborepo's strict env mode and `-w @beauty/api` historical; they apply only up to the merge into one app.
+- 5.0: the address guard fails closed: any address other than `STOREFRONT_URL` and `DASHBOARD_URL` gets 404, including Vercel's per-deployment URLs. Check in phase 9 which address Vercel Cron and the Paymob webhook call, and that it is the storefront address.
+- 5.0: locally the dashboard is `http://admin.localhost:3000`; Chrome, Edge and Firefox send `*.localhost` to your own machine. Over plain HTTP the cookies drop the `__Host-` prefix (api-contracts section 4), but each still stays on its own address.
+- 5.0: the "Hello world" route (`apps/api/app/route.ts`) is deleted in the move; it would clash with the storefront's `/`.
+- 5.0: the guard's rules are a pure function in `src/platform/address-guard.ts` with Vitest tests next to it; `src/proxy.ts` only applies the result. Paths are decoded, lowercased and have repeated slashes collapsed before the check, so `/%61dmin`, `/ADMIN` and `//admin` are refused on the storefront address.
+- 5.0: the proxy matcher skips `_next/static`, `_next/image` and `favicon.ico` (public build assets); `public/` files go through the guard, so storefront images are not served on the dashboard address.
+- 5.0: Vitest added now for T-AZ-05 (`npm test`, also in CI); `@types/node` raised from 20 to 22 because Vitest 5 needs it, matching Node 22.
+- 5.0: the old per-app `.env` files were copied to `.env.backup.api`, `.env.backup.storefront` and `.env.backup.dashboard` at the root (ignored by Git) and merged into one `.env`; delete the backups once the app runs.
+- 5.0: the Next.js and `effect` advisories found on 2 Dec 2026 were fixed on `main` by `fix/next-security` (PR #11, see Known gaps) and merged into this branch on 3 Dec 2026: Next 16.4.6 and the `effect` override moved to the single root `package.json`, and the lockfile was rebuilt. Both audits report 0 vulnerabilities.

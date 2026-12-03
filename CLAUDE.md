@@ -33,32 +33,36 @@ Explain in plain language. Don't write large amounts of code unasked. Prefer sma
 
 ## Stack (verified versions)
 
-- npm workspaces + Turborepo 2; Node 22+ (D-143: npm instead of pnpm)
-- Next.js 16.4 (App Router) for all three apps; React 19; TypeScript 5 strict
+- npm, one package, no workspaces or Turborepo (D-143, D-155); Node 22+
+- Next.js 16.4 (App Router), one app with two addresses (D-155); React 19; TypeScript 5 strict
 - Tailwind CSS 4 (logical, RTL-safe classes only: `ps-`, `pe-`, `ms-`, `me-`, `start-`, `end-`, `text-start`)
 - Prisma 7.10 with the PostgreSQL driver adapter; Supabase (PostgreSQL + Storage)
-- Zod schemas in `packages/shared` define every request/response; OpenAPI generated from them
+- Zod schemas in `src/shared` define every request/response; OpenAPI generated from them
 - Paymob (behind `PaymentProvider`), Resend (behind `EmailSender`), Sentry, Vercel Hobby
 - Tests: Vitest, Testing Library, Playwright + axe, Lighthouse CI, k6
 
-Next.js 16 changed some APIs: check `node_modules/next/dist/docs/` and each app's `AGENTS.md`
+Next.js 16 changed some APIs: check `node_modules/next/dist/docs/` and `AGENTS.md`
 before relying on memory or tutorials.
 
 ## Layout
 
 ```
-apps/storefront   Next.js customer site (port 3000)
-apps/dashboard    Next.js admin, English + Arabic RTL (port 3001)
-apps/api          Next.js Route Handlers only (port 3002)
-  app/api/v1/...    thin route handlers
-  src/modules/      business modules: route → service → repository
-  src/platform/     db, auth, errors, logging, adapters
-  prisma/           schema, migrations, seed
-packages/shared   Zod schemas, types, constants
+src/app/(store)/        storefront pages, own root layout (http://localhost:3000)
+src/app/(admin)/admin/  dashboard pages, English + Arabic RTL (http://admin.localhost:3000/admin)
+src/app/api/v1/...      thin route handlers
+src/proxy.ts            address guard: which address serves which paths (D-155)
+src/modules/            business modules: route/page → service → repository
+src/platform/           db, auth, errors, logging, adapters, address-guard
+src/shared/             Zod schemas, types, constants (no imports from the rest of src/)
+src/i18n/ messages/     dashboard translations
+prisma/                 schema, migrations, seed
 ```
 
-Frontends never touch the database or Supabase; they proxy `/api/*` to the API app.
-Business logic never lives in route files. Modules call each other's services, never repositories.
+The storefront and the dashboard are one app on two addresses (`STOREFRONT_URL`, `DASHBOARD_URL`);
+the guard answers 404 to anything on the wrong or an unknown address. Pages and route handlers call
+services; they never import repositories, `@/platform/db` or `@/generated/*`. Dashboard pages check
+the staff session and permission before calling a service. Business logic never lives in route or
+page files. Modules call each other's services, never repositories.
 
 ## Non-negotiable rules
 
@@ -92,16 +96,14 @@ One short-lived branch per task (`feat/...`, `fix/...`), Conventional Commits,
 ## Commands
 
 ```bash
-npm install                    # from the root, installs every workspace
-npm run dev                    # all three apps (Turborepo)
+npm install
+npm run dev          # storefront localhost:3000, dashboard admin.localhost:3000
 npm run typecheck
 npm run lint
+npm test             # Vitest
 npm run build
-npm run dev -w @beauty/api     # one app only
-npm install zod -w @beauty/api # add a dependency to one workspace
+npm run db:test      # database rules; reset the local DB before rerunning
 ```
-
-Local packages are referenced as `"@beauty/shared": "*"` (npm doesn't support `workspace:*`).
 
 ## Current status
 
@@ -112,22 +114,18 @@ task 4 (Mailpit SMTP, `.env.example` files, README) **done** (19 Oct 2026);
 task 5 (`/api/*` rewrites, `GET /api/v1/health`, D-149) **done** (20 Oct 2026).
 task 6 (GitHub Actions CI, D-150) **done** (20 Oct 2026);
 task 7 (Supabase demo project, private Vercel projects in `arn1`, D-151 to D-154) **done** (22 Oct 2026).
-Phase 4 is done. Next: phase 5 (Backend foundation), task 1 (route-handler wrapper).
+Phase 4 is done. Phase 5 (Backend foundation) task 0 (**in progress**, branch
+`refactor/single-app`): **D-155 merged the three apps into one Next.js app at the repository root
+with two addresses**, address guard in `src/proxy.ts` (T-AZ-05). Code moved and checked locally;
+the Vercel move to one project is still to do. Then task 1 (route-handler wrapper).
 See `docs/progress.md`; setup and deployment steps are in `README.md`.
 
-Task 1 was verified in a sandbox before handover: create-next-app 16.4.0 with
-`--ts --tailwind --eslint --app --src-dir --import-alias "@/*" --use-npm --skip-install --disable-git`
-for storefront and dashboard, `--api` for the API; root `package.json` has
-`"workspaces": ["apps/*", "packages/*"]` and `"packageManager": "npm@<your version>"` (Turborepo needs it);
-remove each app's own `.gitignore` and `packageManager`; app names `@beauty/*`; ports 3000/3001/3002;
-`"typecheck": "next typegen && tsc --noEmit"`; `transpilePackages: ["@beauty/shared"]`.
-
-Database (task 3): schema, migrations and `test-constraints.mjs` live in `apps/api/prisma/`.
+Database (task 3): schema, migrations and `test-constraints.mjs` live in `prisma/`.
 Local database is the Supabase CLI stack (Docker Desktop must be running; `npx supabase start`,
 DB on port 54322, Studio 54323, Mailpit 54324). Prisma 7 notes: `.env` is loaded by
 `import "dotenv/config"` in `prisma.config.ts`; run `npx prisma generate` yourself (the client in
 `src/generated/` is gitignored); extensions are created in SQL, not via Prisma (D-148).
-`npm run db:test -w @beauty/api` inserts rows, so reset the local DB before rerunning.
+`npm run db:test` inserts rows, so reset the local DB before rerunning.
 Prisma refuses `migrate reset` from Claude without the user's explicit consent each time.
 
 Dashboard language: cookie `dashboard_locale` until phase 10 (D-147); fonts per D-146.

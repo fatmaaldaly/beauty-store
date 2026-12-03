@@ -22,7 +22,7 @@ All 16 threats below have an essential control in release 1.0; the highest-impac
 | TH-01 | Password guessing and endpoint abuse | A script tries thousands of passwords, or floods place-order | High | Rate limits stored in the database; staff lockout; Argon2id hashing; common-password check; identical sign-in error messages | D-074, D-129, AD-01 | T-AU-02, T-AU-03, T-AU-06 |
 | TH-02 | Session theft | Injected script reads the session cookie | High | HttpOnly `__Host-` cookies; React escapes output; no raw HTML rendering; Content-Security-Policy | D-125, NFR-13 | T-AU-10, T-NF-06 |
 | TH-03 | Forged requests (CSRF) | Another site makes a signed-in shopper's browser cancel an order | Medium | SameSite=Lax; JSON-only mutations; Origin check per route group | D-076, D-121 | T-AU-11 |
-| TH-04 | Privilege escalation | A Staff member or customer calls an Admin-only endpoint directly | High | Named permission checked on every admin endpoint; admin routes accept only the dashboard's Origin | D-041, D-121, D-126 | T-AZ-01 |
+| TH-04 | Privilege escalation | A Staff member or customer calls an Admin-only endpoint directly | High | Named permission checked on every admin endpoint and dashboard page; admin routes served only on the dashboard address and accept only its Origin | D-041, D-121, D-126, D-155 | T-AZ-01, T-AZ-05, T-AZ-06 |
 | TH-05 | Viewing other people's records | Changing an ID in a URL to see another customer's order | High | Ownership check on every customer endpoint, returning 404; UUIDs; hashed guest tokens | D-101, D-116, BE-03 | T-AZ-02, T-AZ-03 |
 | TH-06 | Forged payment confirmation | Visiting the success URL, or sending a fake webhook | Critical | Signed webhooks only; server-side status lookup; the browser redirect never changes payment status | R-001, D-080 | T-PA-01, T-PA-04 |
 | TH-07 | Duplicate charges or orders | Double-click on "Place order"; a webhook delivered twice | High | Idempotency keys; unique webhook event IDs; compare-and-set status updates | D-115, D-127 | T-CO-07, T-PA-02, T-PA-07 |
@@ -111,7 +111,7 @@ Most tests are fast integration tests of the API against a real PostgreSQL, beca
 | Database | Constraints, triggers, Row Level Security, concurrency (the existing 22-check script, extended) | Vitest + `pg` | Real PostgreSQL | Every push |
 | Authorization suite | Every admin endpoint × every role, generated from the route list, so a new endpoint without a permission fails the build | Vitest | Real PostgreSQL | Every push |
 | Component | Only complex UI logic: variant selector, cart merge, checkout form, RTL layout of key components | Vitest + Testing Library | Browser-like environment | Every push |
-| End-to-end | Full journeys in a real browser: guest COD purchase, card purchase, payment failure and retry, staff fulfilment, refund | Playwright | All three apps running locally with the fake payment provider | Merges to `main`, on Chromium; all three browser engines before a release |
+| End-to-end | Full journeys in a real browser: guest COD purchase, card purchase, payment failure and retry, staff fulfilment, refund | Playwright | The app running locally on both addresses with the fake payment provider | Merges to `main`, on Chromium; all three browser engines before a release |
 | Payment sandbox | Real Paymob test checkout and real webhooks | Playwright + manual | Deployed demo with Paymob test keys | Before each release and after any payment change |
 | Accessibility | Automated checks on key pages; keyboard-only and screen-reader checklist | Playwright + axe; manual | Local and demo | Automated on `main`; manual before release |
 | Performance | Mobile page speed (Core Web Vitals); API under 50 concurrent users | Lighthouse CI; k6 load tests | Paid-tier-equivalent settings (D-058) | Before release |
@@ -154,6 +154,8 @@ The 80 cases below are grouped by area. Each describes the scenario and the expe
 | T-AZ-02 | Customer A requests B's order, address, or cart line | 404 every time; no data from B in the response | I |
 | T-AZ-03 | Guest token for order X used on order Y; wrong token | 404 | I |
 | T-AZ-04 | Deactivate or demote the last active Admin; two Admins demote each other at once | `LAST_ADMIN`; at least one Admin always remains | I, D |
+| T-AZ-05 | Address guard (D-155): `/admin` pages and `/api/v1/admin/*` requested on the storefront address; storefront pages and `/api/v1/store/*` on the dashboard address; any path on an unknown address | 404 every time; health check answers on both addresses | U, E |
+| T-AZ-06 | Every dashboard page opened as anonymous, customer, Staff and Admin | Signed-out users are sent to staff sign-in; a role without the page's permission gets 404; no data in the response | I |
 
 ### Catalog and storefront (10)
 
@@ -312,7 +314,7 @@ Every one of the 48 Must Have requirements maps to at least one test case, which
 | --- | --- |
 | BE-01 API conventions | T-SY-03, T-CA-04 |
 | BE-02 Authentication and sessions | T-AU-01, T-AU-04, T-AU-10 |
-| BE-03 Authorization | T-AZ-01, T-AZ-02, T-AZ-03 |
+| BE-03 Authorization | T-AZ-01, T-AZ-02, T-AZ-03, T-AZ-05, T-AZ-06 |
 | BE-04 Validation and errors | T-SY-03, T-AU-11 |
 | BE-05 Order creation and inventory | T-CO-05, T-CO-06 |
 | BE-06 Idempotency | T-CO-07, T-PA-02 |
@@ -356,7 +358,7 @@ Code moves forward only when the checks for its stage pass; a build that compile
 
 | Gate | Must pass | Blocks |
 | --- | --- | --- |
-| Every push and pull request | Lint, type-check, unit, integration, database and authorization tests, production build of all three apps, dependency and secret scans | Merging |
+| Every push and pull request | Lint, type-check, unit, integration, database and authorization tests, production build of the app, dependency and secret scans | Merging |
 | Merge to `main` | All of the above, plus the end-to-end suite on Chromium | Deploying to the demo |
 | Feature done (each roadmap phase) | Its test cases in section 5 pass; traceability rows updated; coverage ≥ 80% on order, payment, inventory and authorization code (NFR-27); no new essential checklist gaps | Starting the next phase |
 | Release 1.0 | Everything above, plus end-to-end on Chromium, WebKit and Firefox; Paymob sandbox run (T-CO-02, T-PA-05, T-RF-02); accessibility automated and manual checks; performance targets; full essential security checklist ticked; backup restore exercise | Calling the demo finished |
