@@ -17,6 +17,9 @@
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
+  "overrides": {
+    "effect": "3.22.6"
+  },
   "devDependencies": {
     "prettier": "3.9.10",
     "supabase": "^2.121.0",

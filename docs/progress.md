@@ -29,7 +29,7 @@ All three: Node.js 22.x, region `arn1` (D-153, D-154), Ignored Build Step "Only 
 
 ## Known gaps
 
-- `npm audit`: 5 high, all one issue in `braces`, via `eslint-config-next` 16.4.0 → `@next/eslint-plugin-next` → `fast-glob` → `micromatch`. Lint tooling only, not shipped to users. `npm audit fix --force` would downgrade `eslint-config-next` to 14, so it is not used. Since 4.6 (D-150), CI blocks only on production dependencies (0 issues); the full audit still reports this one on every run.
+- Security fix (3 Dec 2026, branch `fix/next-security`): Next.js 16.0.0 to 16.4.4 had critical advisories (remote code execution in image optimization and `use cache`, among others); `next` and `eslint-config-next` moved from 16.4.0 to 16.4.6. Prisma 7.10.1 (the newest 7.x) pins `effect` 3.20.0, which has a high ReDoS advisory (fixed in 3.22.1), so the root `package.json` has `"overrides": { "effect": "3.22.6" }`. Remove the override once a Prisma release ships a fixed `effect`. npm only applied the override to a freshly built lockfile, so `package-lock.json` was rebuilt (196 patch and minor updates within the existing ranges). `npm ls` labels the overridden `effect` "invalid"; that's an npm display quirk, and `npm ci` and `npm audit` accept it. Both audits (production and full) now report 0 vulnerabilities; the old `braces` issue via `eslint-config-next` is gone with the rebuilt lockfile.
 - Build warning on Vercel: `npm warn deprecated eslint@9.39.5` (ESLint 9 is out of support). Lint tooling only, not deployed. Upgrade to ESLint 10 once `eslint-config-next` supports it, together with the shared ESLint config (D-144, phase 5).
 
 ## Notes
