@@ -114,10 +114,11 @@ task 4 (Mailpit SMTP, `.env.example` files, README) **done** (19 Oct 2026);
 task 5 (`/api/*` rewrites, `GET /api/v1/health`, D-149) **done** (20 Oct 2026).
 task 6 (GitHub Actions CI, D-150) **done** (20 Oct 2026);
 task 7 (Supabase demo project, private Vercel projects in `arn1`, D-151 to D-154) **done** (22 Oct 2026).
-Phase 4 is done. Phase 5 (Backend foundation) task 0 (**in progress**, branch
-`refactor/single-app`): **D-155 merged the three apps into one Next.js app at the repository root
-with two addresses**, address guard in `src/proxy.ts` (T-AZ-05). Code moved and checked locally;
-the Vercel move to one project is still to do. Then task 1 (route-handler wrapper).
+Phase 4 is done. Phase 5 (Backend foundation) task 0 **done** (3 Dec 2026): **D-155 merged the
+three apps into one Next.js app at the repository root with two addresses**, address guard in
+`src/proxy.ts` (T-AZ-05); Next 16.4.6 and an `effect` override for security advisories (PR #11).
+Demo: one Vercel project, `beauty-store-eg.vercel.app` (storefront) and
+`beauty-store-eg-admin.vercel.app` (dashboard). Next: task 1 (route-handler wrapper).
 See `docs/progress.md`; setup and deployment steps are in `README.md`.
 
 Database (task 3): schema, migrations and `test-constraints.mjs` live in `prisma/`.
@@ -129,4 +130,5 @@ DB on port 54322, Studio 54323, Mailpit 54324). Prisma 7 notes: `.env` is loaded
 Prisma refuses `migrate reset` from Claude without the user's explicit consent each time.
 
 Dashboard language: cookie `dashboard_locale` until phase 10 (D-147); fonts per D-146.
-Deferred to phase 5: shared ESLint config package (D-144), when custom rules are added.
+Phase 5 task 3 adds the ESLint import rule (pages and route handlers never import repositories or
+Prisma, D-155) to the one root `eslint.config.mjs`; D-144's shared config package is superseded.
