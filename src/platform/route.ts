@@ -2,6 +2,7 @@ import type { z } from "zod";
 import type { Permission } from "@/shared";
 import { AppError, errorResponse } from "./errors";
 import { checkOrigin } from "./origin-check";
+import { runWithRequestContext } from "./request-context";
 import { newRequestId, REQUEST_ID_HEADER } from "./request-id";
 import {
   getCustomerSession,
@@ -142,57 +143,61 @@ export function route<
     nextContext: NextContext,
   ): Promise<Response> {
     const requestId = newRequestId();
-    let response: Response;
+    // Everything below, including services and repositories, can find the
+    // request ID (the logger adds it to every line).
+    return runWithRequestContext({ requestId }, async () => {
+      let response: Response;
 
-    try {
-      // First, before anything else reads the request (T-AU-11).
-      checkOrigin(request, options.group);
+      try {
+        // First, before anything else reads the request (T-AU-11).
+        checkOrigin(request, options.group);
 
-      // Sessions and permissions, before validation (step E).
-      const sessions = await checkAccess(request, options);
+        // Sessions and permissions, before validation (step E).
+        const sessions = await checkAccess(request, options);
 
-      // Each part is checked in turn; the first invalid part is reported.
-      const rawParams = await nextContext.params;
-      const params = options.params
-        ? validate(options.params, rawParams)
-        : rawParams;
-      const query = options.query
-        ? validate(options.query, queryObject(request.url))
-        : undefined;
-      const body = options.body
-        ? validate(options.body, await readJsonBody(request))
-        : undefined;
+        // Each part is checked in turn; the first invalid part is reported.
+        const rawParams = await nextContext.params;
+        const params = options.params
+          ? validate(options.params, rawParams)
+          : rawParams;
+        const query = options.query
+          ? validate(options.query, queryObject(request.url))
+          : undefined;
+        const body = options.body
+          ? validate(options.body, await readJsonBody(request))
+          : undefined;
 
-      // Each member's handler takes its own context; checkAccess has just
-      // produced the sessions that match the route's declared access.
-      const handler = options.handler as (
-        ctx: unknown,
-      ) => Promise<T | Response>;
-      const result = await handler({
-        request,
-        requestId,
-        params,
-        query,
-        body,
-        ...sessions,
-      });
-      response =
-        result instanceof Response
-          ? // A copy, because some responses (Response.redirect(), fetch())
-            // have read-only headers and the request ID is added below.
-            new Response(result.body, result)
-          : Response.json(
-              { data: result },
-              // Safe default: API answers may hold personal data. An endpoint
-              // that may be cached returns its own Response.
-              { headers: { "Cache-Control": "no-store" } },
-            );
-    } catch (error) {
-      response = errorResponse(error, requestId);
-    }
+        // Each member's handler takes its own context; checkAccess has just
+        // produced the sessions that match the route's declared access.
+        const handler = options.handler as (
+          ctx: unknown,
+        ) => Promise<T | Response>;
+        const result = await handler({
+          request,
+          requestId,
+          params,
+          query,
+          body,
+          ...sessions,
+        });
+        response =
+          result instanceof Response
+            ? // A copy, because some responses (Response.redirect(), fetch())
+              // have read-only headers and the request ID is added below.
+              new Response(result.body, result)
+            : Response.json(
+                { data: result },
+                // Safe default: API answers may hold personal data. An endpoint
+                // that may be cached returns its own Response.
+                { headers: { "Cache-Control": "no-store" } },
+              );
+      } catch (error) {
+        response = errorResponse(error, requestId);
+      }
 
-    response.headers.set(REQUEST_ID_HEADER, requestId);
-    return response;
+      response.headers.set(REQUEST_ID_HEADER, requestId);
+      return response;
+    });
   }
 
   // What the route declared, readable from outside, so the generated

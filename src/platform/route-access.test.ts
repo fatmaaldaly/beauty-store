@@ -9,6 +9,7 @@ import {
 } from "vitest";
 import { z } from "zod";
 import type { ErrorResponse, Permission } from "@/shared";
+import { logger } from "./logger";
 import { route } from "./route";
 import type { CustomerSession, StaffSession } from "./session";
 
@@ -297,7 +298,7 @@ describe("order of checks", () => {
   });
 
   it("a failing session lookup is a 500, never a way in", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(logger, "error").mockImplementation(() => {});
     sessions.getStaffSession.mockRejectedValue(new Error("database down"));
     const handler = vi.fn(async () => 1);
     const response = await route({

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { logger } from "./logger";
 import { ERROR_CODES, ErrorResponse, type ErrorCode } from "@/shared";
 import { AppError, errorResponse } from "./errors";
 import * as serviceErrors from "./service-errors";
@@ -110,7 +111,7 @@ describe.each(CASES)("%s", (name, error, code) => {
   });
 
   it("answers with the catalog's status and default message", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(logger, "error").mockImplementation(() => {});
     const response = errorResponse(error, REQUEST_ID);
     const body = await bodyOf(response);
 
@@ -215,7 +216,7 @@ describe("Retry-After", () => {
 
 describe("logging", () => {
   it("logs a 5xx error's cause on the server but never sends it", async () => {
-    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const log = vi.spyOn(logger, "error").mockImplementation(() => {});
     const cause = new Error("paymob: secret_key=sk_live_123 rejected");
 
     const response = errorResponse(new PaymentProviderError(cause), REQUEST_ID);
@@ -225,13 +226,13 @@ describe("logging", () => {
     expect(text).not.toContain("sk_live_123");
     expect(text).not.toContain("paymob");
     expect(log).toHaveBeenCalledWith(
-      `[${REQUEST_ID}] PAYMENT_PROVIDER_ERROR:`,
-      cause,
+      { requestId: REQUEST_ID, code: "PAYMENT_PROVIDER_ERROR", err: cause },
+      "Server error",
     );
   });
 
   it("doesn't log 4xx errors: they are the client's", () => {
-    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const log = vi.spyOn(logger, "error").mockImplementation(() => {});
     errorResponse(new NotFoundError(), REQUEST_ID);
     errorResponse(new StaleVersionError(), REQUEST_ID);
     expect(log).not.toHaveBeenCalled();
@@ -241,7 +242,7 @@ describe("logging", () => {
 // D-157: the shared ErrorResponse schema is the contract frontends rely on.
 describe("ErrorResponse contract", () => {
   it("accepts a body from every code in the catalog", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(logger, "error").mockImplementation(() => {});
     for (const code of Object.keys(ERROR_CODES) as ErrorCode[]) {
       const body = await bodyOf(errorResponse(new AppError(code), REQUEST_ID));
       expect(ErrorResponse.safeParse(body).success, code).toBe(true);

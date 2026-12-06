@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { logger } from "./logger";
 import type { ErrorResponse } from "@/shared";
 import { AppError } from "./errors";
+import { currentRequestId } from "./request-context";
 import { route } from "./route";
 
 // Step B of task 5.1: the basic route wrapper. Every request gets an ID
@@ -100,8 +102,31 @@ describe("successful requests", () => {
 });
 
 describe("request ID", () => {
+  // Services and repositories find it without being passed it (the logger
+  // adds it to every line, NFR-32).
+  it("is available to everything the handler calls", async () => {
+    const seen: (string | undefined)[] = [];
+    const deepInAService = async () => {
+      await new Promise((resolve) => setTimeout(resolve, 1));
+      seen.push(currentRequestId());
+    };
+    const handler = route({
+      group: "store",
+      access: "public",
+      handler: async () => {
+        await deepInAService();
+        return 1;
+      },
+    });
+
+    const response = await handler(get(), context());
+
+    expect(seen).toEqual([response.headers.get("x-request-id")]);
+    expect(currentRequestId()).toBeUndefined();
+  });
+
   it("is on every response, success or error", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(logger, "error").mockImplementation(() => {});
     const ok = route({
       group: "store",
       access: "public",
@@ -170,7 +195,7 @@ describe("errors from the handler", () => {
 
   // T-SY-03 through the wrapper.
   it("turns an unexpected error into INTERNAL_ERROR without leaking it", async () => {
-    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const log = vi.spyOn(logger, "error").mockImplementation(() => {});
     const handler = route({
       group: "store",
       access: "public",
@@ -186,13 +211,13 @@ describe("errors from the handler", () => {
     expect(text).toContain("INTERNAL_ERROR");
     expect(text).not.toContain("s3cret");
     // The log line carries the same ID as the response.
-    expect(log.mock.calls[0][0]).toContain(
-      response.headers.get("x-request-id"),
-    );
+    expect(log.mock.calls[0][0]).toMatchObject({
+      requestId: response.headers.get("x-request-id"),
+    });
   });
 
   it("also catches a failure while reading the route params", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(logger, "error").mockImplementation(() => {});
     const handler = route({
       group: "store",
       access: "public",

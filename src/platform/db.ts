@@ -61,8 +61,9 @@ export function getDb(): DbClient {
 
 export const { transaction, inTransaction, assertNoTransaction } = transactions;
 
-// Health check (D-149): true if the database answers within `timeoutMs`.
-export async function pingDatabase(timeoutMs: number): Promise<boolean> {
+// Health check (D-149): resolves if the database answers within `timeoutMs`,
+// otherwise throws what went wrong (the caller decides what to answer).
+export async function pingDatabase(timeoutMs: number): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(
@@ -72,11 +73,6 @@ export async function pingDatabase(timeoutMs: number): Promise<boolean> {
   });
   try {
     await Promise.race([prisma.$queryRaw`SELECT 1`, timeout]);
-    return true;
-  } catch (error) {
-    // Logged on the server only; the response never says why (D-149).
-    console.error("Database ping failed:", error);
-    return false;
   } finally {
     clearTimeout(timer);
   }
