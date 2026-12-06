@@ -8,7 +8,7 @@ All planning is approved. Source of truth is the `docs/` folder.
 
 | File | Contents |
 | --- | --- |
-| `docs/prd.md` | Requirements (ST-, AD-, BE-, NFR-), user flows, decision log D-001 to D-154 |
+| `docs/prd.md` | Requirements (ST-, AD-, BE-, NFR-), user flows, decision log D-001 to D-156 |
 | `docs/architecture.md` | Components, monorepo layout, module layers, environments, free-tier limits |
 | `docs/database-design.md` | 41 tables, constraints, transactions and locking (section 5) |
 | `docs/api-contracts.md` | Every endpoint, permissions, error codes, idempotency, rate limits |
