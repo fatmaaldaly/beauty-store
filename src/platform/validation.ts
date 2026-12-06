@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import type { ErrorDetail } from "@/shared";
+import type { FieldError } from "@/shared";
 import { AppError } from "./errors";
 
 // Request validation for the route wrapper (task 5.1 step D, BE-04, D-123).
@@ -32,7 +32,7 @@ export function validate<S extends z.ZodType>(
 //   schema's own code for a custom check, given as
 //   `.refine(check, { message: "...", params: { code: "INVALID_PHONE" } })`
 // - message: the schema's message, written for the person filling the form
-function toDetail(issue: z.core.$ZodIssue): ErrorDetail {
+function toDetail(issue: z.core.$ZodIssue): FieldError {
   const ownCode =
     issue.code === "custom" && typeof issue.params?.code === "string"
       ? issue.params.code

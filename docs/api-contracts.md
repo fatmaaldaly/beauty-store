@@ -59,7 +59,7 @@ Every error, from every endpoint, has the same shape. Frontends decide what to s
 }
 ```
 
-- `details` appears only for validation errors and lists every invalid field, so a form can mark them all at once.
+- `details` appears only for the codes that define it, and its shape depends on the code (D-157): validation errors list every invalid field, so a form can mark them all at once; `PRODUCT_NOT_ACTIVATABLE` lists what's missing in the same `{ path, code, message }` shape; `OUT_OF_STOCK` lists `{ variantId, requested, available }`; `REFUND_EXCEEDS_PAID` gives `{ refundable }` as money; `PRICE_CHANGED` gives `{ quote }`. The shared `ErrorResponse` schema in `src/shared` defines each shape.
 - `requestId` also appears in the logs (BE-14), so a user's screenshot of an error leads straight to the log line.
 - Unexpected errors return `INTERNAL_ERROR` with a generic message; the stack trace goes only to logs and Sentry (BE-04).
 
