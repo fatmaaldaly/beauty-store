@@ -188,10 +188,9 @@ describe("body", () => {
     })(post("[1, 2]"), context());
 
     expect(response.status).toBe(422);
-    expect((await errorOf(response)).details?.[0]).toMatchObject({
-      path: "",
-      code: "INVALID_TYPE",
-    });
+    expect((await errorOf(response)).details).toEqual([
+      expect.objectContaining({ path: "", code: "INVALID_TYPE" }),
+    ]);
   });
 
   it("uses a schema's own code for a custom check", async () => {

@@ -8,7 +8,7 @@ All planning is approved. Source of truth is the `docs/` folder.
 
 | File | Contents |
 | --- | --- |
-| `docs/prd.md` | Requirements (ST-, AD-, BE-, NFR-), user flows, decision log D-001 to D-156 |
+| `docs/prd.md` | Requirements (ST-, AD-, BE-, NFR-), user flows, decision log D-001 to D-157 |
 | `docs/architecture.md` | Components, monorepo layout, module layers, environments, free-tier limits |
 | `docs/database-design.md` | 41 tables, constraints, transactions and locking (section 5) |
 | `docs/api-contracts.md` | Every endpoint, permissions, error codes, idempotency, rate limits |
@@ -118,7 +118,8 @@ Phase 4 is done. Phase 5 (Backend foundation) task 0 **done** (3 Dec 2026): **D-
 three apps into one Next.js app at the repository root with two addresses**, address guard in
 `src/proxy.ts` (T-AZ-05); Next 16.4.6 and an `effect` override for security advisories (PR #11).
 Demo: one Vercel project, `beauty-store-eg.vercel.app` (storefront) and
-`beauty-store-eg-admin.vercel.app` (dashboard). Next: task 1 (route-handler wrapper).
+`beauty-store-eg-admin.vercel.app` (dashboard). Task 1 (route-handler wrapper) **done** (6 Dec 2026, PR #14);
+task 2 (typed service errors, D-157) in review (PR #15).
 See `docs/progress.md`; setup and deployment steps are in `README.md`.
 
 Database (task 3): schema, migrations and `test-constraints.mjs` live in `prisma/`.
