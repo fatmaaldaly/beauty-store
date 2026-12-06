@@ -121,7 +121,8 @@ Demo: one Vercel project, `beauty-store-eg.vercel.app` (storefront) and
 `beauty-store-eg-admin.vercel.app` (dashboard). Task 1 (route-handler wrapper) **done** (6 Dec 2026, PR #14);
 task 2 (typed service errors, D-157) **done** (6 Dec 2026, PR #15);
 task 3 (transaction helper, ESLint layering rules) **done** (6 Dec 2026, PR #16);
-task 4 (Pino logging, Sentry, environment check at startup) in review.
+task 4 (Pino logging, Sentry, environment check at startup) **done** (6 Dec 2026, PR #17);
+task 5 (rate limiter, idempotency keys, pagination, clock) next.
 See `docs/progress.md`; setup and deployment steps are in `README.md`.
 
 Database (task 3): schema, migrations and `test-constraints.mjs` live in `prisma/`.
