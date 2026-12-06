@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import type { HealthResponse } from "@/shared";
-import { pingDatabase } from "@/platform/db";
 import { AppError } from "@/platform/errors";
 import { route } from "@/platform/route";
+import * as healthService from "@/modules/health/health.service";
 
 // Always run on request: a health check answered from a build-time file is useless.
 export const dynamic = "force-dynamic";
@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 export const GET = route({
   group: "health",
   handler: async () => {
-    if (!(await pingDatabase(2000))) {
+    if (!(await healthService.isDatabaseUp())) {
       // No details on purpose (D-149).
       throw new AppError("SERVICE_UNAVAILABLE");
     }

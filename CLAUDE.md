@@ -119,7 +119,8 @@ three apps into one Next.js app at the repository root with two addresses**, add
 `src/proxy.ts` (T-AZ-05); Next 16.4.6 and an `effect` override for security advisories (PR #11).
 Demo: one Vercel project, `beauty-store-eg.vercel.app` (storefront) and
 `beauty-store-eg-admin.vercel.app` (dashboard). Task 1 (route-handler wrapper) **done** (6 Dec 2026, PR #14);
-task 2 (typed service errors, D-157) in review (PR #15).
+task 2 (typed service errors, D-157) **done** (6 Dec 2026, PR #15);
+task 3 (transaction helper, ESLint layering rules) in review.
 See `docs/progress.md`; setup and deployment steps are in `README.md`.
 
 Database (task 3): schema, migrations and `test-constraints.mjs` live in `prisma/`.
@@ -131,5 +132,7 @@ DB on port 54322, Studio 54323, Mailpit 54324). Prisma 7 notes: `.env` is loaded
 Prisma refuses `migrate reset` from Claude without the user's explicit consent each time.
 
 Dashboard language: cookie `dashboard_locale` until phase 10 (D-147); fonts per D-146.
-Phase 5 task 3 adds the ESLint import rule (pages and route handlers never import repositories or
-Prisma, D-155) to the one root `eslint.config.mjs`; D-144's shared config package is superseded.
+The layering rules live in the one root `eslint.config.mjs` (task 5.3; D-144's shared config package is
+superseded): `src/app` and `src/proxy.ts` never import `@/platform/db`, `@/generated/*`, Prisma, `pg`
+or repositories; `src/shared` imports nothing from the rest of `src/`; a module never imports another
+module's repository. Repositories call `getDb()`; services wrap work in `transaction()` (D-155).
