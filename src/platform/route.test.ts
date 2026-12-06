@@ -26,6 +26,7 @@ describe("successful requests", () => {
   it("wraps the handler's result in the data envelope", async () => {
     const handler = route({
       group: "store",
+      access: "public",
       handler: async () => ({ id: "p1", name: "Lipstick" }),
     });
 
@@ -39,7 +40,11 @@ describe("successful requests", () => {
   });
 
   it("is not cached unless the handler says otherwise", async () => {
-    const handler = route({ group: "store", handler: async () => ({}) });
+    const handler = route({
+      group: "store",
+      access: "public",
+      handler: async () => ({}),
+    });
     const response = await handler(get(), context());
     expect(response.headers.get("cache-control")).toBe("no-store");
   });
@@ -61,6 +66,7 @@ describe("successful requests", () => {
   it("adds the request ID even to a Response with read-only headers", async () => {
     const handler = route({
       group: "store",
+      access: "public",
       // Response.redirect() (like fetch() responses) has immutable headers.
       handler: async () => Response.redirect("http://localhost:3000/x", 307),
     });
@@ -76,6 +82,7 @@ describe("successful requests", () => {
     const seen = vi.fn();
     const handler = route({
       group: "store",
+      access: "public",
       handler: async (ctx) => {
         seen(ctx);
         return null;
@@ -95,9 +102,14 @@ describe("successful requests", () => {
 describe("request ID", () => {
   it("is on every response, success or error", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    const ok = route({ group: "store", handler: async () => 1 });
+    const ok = route({
+      group: "store",
+      access: "public",
+      handler: async () => 1,
+    });
     const fails = route({
       group: "store",
+      access: "public",
       handler: async () => {
         throw new Error("boom");
       },
@@ -110,7 +122,11 @@ describe("request ID", () => {
   });
 
   it("is new for every request", async () => {
-    const handler = route({ group: "store", handler: async () => 1 });
+    const handler = route({
+      group: "store",
+      access: "public",
+      handler: async () => 1,
+    });
     const first = await handler(get(), context());
     const second = await handler(get(), context());
     expect(first.headers.get("x-request-id")).not.toBe(
@@ -121,6 +137,7 @@ describe("request ID", () => {
   it("is the same in the header and in the error body", async () => {
     const handler = route({
       group: "store",
+      access: "public",
       handler: async () => {
         throw new AppError("NOT_FOUND");
       },
@@ -137,6 +154,7 @@ describe("errors from the handler", () => {
   it("turns an AppError into its catalog status and code", async () => {
     const handler = route({
       group: "store",
+      access: "public",
       handler: async () => {
         throw new AppError("OUT_OF_STOCK");
       },
@@ -155,6 +173,7 @@ describe("errors from the handler", () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const handler = route({
       group: "store",
+      access: "public",
       handler: async () => {
         throw new Error("password=s3cret");
       },
@@ -174,7 +193,11 @@ describe("errors from the handler", () => {
 
   it("also catches a failure while reading the route params", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    const handler = route({ group: "store", handler: async () => 1 });
+    const handler = route({
+      group: "store",
+      access: "public",
+      handler: async () => 1,
+    });
 
     const response = await handler(get(), {
       params: Promise.reject(new Error("bad params")),

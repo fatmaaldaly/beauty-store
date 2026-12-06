@@ -82,6 +82,7 @@ describe("body", () => {
     const seen = vi.fn();
     const handler = route({
       group: "store",
+      access: "public",
       body: Checkout,
       handler: async ({ body }) => {
         seen(body);
@@ -103,10 +104,12 @@ describe("body", () => {
     ["an empty body", ""],
   ])("answers 400 MALFORMED_REQUEST to %s", async (_, raw) => {
     const handler = vi.fn(async () => 1);
-    const response = await route({ group: "store", body: Checkout, handler })(
-      post(raw),
-      context(),
-    );
+    const response = await route({
+      group: "store",
+      access: "public",
+      body: Checkout,
+      handler,
+    })(post(raw), context());
 
     expect(response.status).toBe(400);
     const error = await errorOf(response);
@@ -117,7 +120,12 @@ describe("body", () => {
 
   it("lists every invalid field, nested paths included", async () => {
     const handler = vi.fn(async () => 1);
-    const response = await route({ group: "store", body: Checkout, handler })(
+    const response = await route({
+      group: "store",
+      access: "public",
+      body: Checkout,
+      handler,
+    })(
       post(
         JSON.stringify({
           ...validCheckout,
@@ -156,10 +164,12 @@ describe("body", () => {
   // R-002: prices come from the server, so a client-sent price is refused.
   it("rejects unknown fields such as a client-sent price", async () => {
     const handler = vi.fn(async () => 1);
-    const response = await route({ group: "store", body: Checkout, handler })(
-      post(JSON.stringify({ ...validCheckout, price: "1.00" })),
-      context(),
-    );
+    const response = await route({
+      group: "store",
+      access: "public",
+      body: Checkout,
+      handler,
+    })(post(JSON.stringify({ ...validCheckout, price: "1.00" })), context());
 
     expect(response.status).toBe(422);
     const error = await errorOf(response);
@@ -172,6 +182,7 @@ describe("body", () => {
   it("rejects a JSON value of the wrong kind", async () => {
     const response = await route({
       group: "store",
+      access: "public",
       body: Checkout,
       handler: async () => 1,
     })(post("[1, 2]"), context());
@@ -193,6 +204,7 @@ describe("body", () => {
     });
     const response = await route({
       group: "store",
+      access: "public",
       body: Phone,
       handler: async () => 1,
     })(post(JSON.stringify({ phone: "0191234567" })), context());
@@ -211,6 +223,7 @@ describe("body", () => {
     const seen = vi.fn();
     const response = await route({
       group: "store",
+      access: "public",
       handler: async ({ body, request }) => {
         seen(body, request.bodyUsed);
         return 1;
@@ -232,6 +245,7 @@ describe("body", () => {
     });
     const response = await route({
       group: "store",
+      access: "public",
       body: Checkout,
       handler: async () => 1,
     })(forged, context());
@@ -250,7 +264,8 @@ describe("query", () => {
   it("coerces values and applies defaults", async () => {
     const seen = vi.fn();
     const handler = route({
-      group: "admin",
+      group: "store",
+      access: "public",
       query: Listing,
       handler: async ({ query }) => {
         seen(query);
@@ -266,7 +281,12 @@ describe("query", () => {
 
   it("answers 422 to an invalid or unknown query value", async () => {
     const handler = vi.fn(async () => 1);
-    const wrapped = route({ group: "admin", query: Listing, handler });
+    const wrapped = route({
+      group: "store",
+      access: "public",
+      query: Listing,
+      handler,
+    });
 
     for (const path of ["/x?page=abc", "/x?page=0", "/x?sort=evil"]) {
       const response = await wrapped(get(path), context());
@@ -285,6 +305,7 @@ describe("params", () => {
     const seen = vi.fn();
     await route({
       group: "store",
+      access: "public",
       params: ById,
       handler: async ({ params }) => {
         seen(params);
@@ -297,10 +318,12 @@ describe("params", () => {
 
   it("answers 422 to an invalid path param before the handler runs", async () => {
     const handler = vi.fn(async () => 1);
-    const response = await route({ group: "store", params: ById, handler })(
-      get("/api/v1/orders/42"),
-      context({ id: "42" }),
-    );
+    const response = await route({
+      group: "store",
+      access: "public",
+      params: ById,
+      handler,
+    })(get("/api/v1/orders/42"), context({ id: "42" }));
 
     expect(response.status).toBe(422);
     expect((await errorOf(response)).details).toEqual([
@@ -314,6 +337,7 @@ describe("handler types", () => {
   it("types the context from the schemas", () => {
     route({
       group: "store",
+      access: "public",
       body: Checkout,
       query: z.strictObject({ page: z.coerce.number() }),
       handler: async ({ body, query, params }) => {
@@ -326,6 +350,7 @@ describe("handler types", () => {
 
     route({
       group: "store",
+      access: "public",
       handler: async ({ body, query }) => {
         expectTypeOf(body).toEqualTypeOf<undefined>();
         expectTypeOf(query).toEqualTypeOf<undefined>();
@@ -353,6 +378,7 @@ describe("queryObject", () => {
     const handler = vi.fn(async () => 1);
     const response = await route({
       group: "store",
+      access: "public",
       query: z.strictObject({ page: z.coerce.number().optional() }),
       handler,
     })(get("/x?__proto__=evil"), context());

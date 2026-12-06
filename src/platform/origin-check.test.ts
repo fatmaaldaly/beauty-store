@@ -1,6 +1,26 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ErrorResponse } from "@/shared";
-import { route, type RouteGroup } from "./route";
+import { route, type RouteAccess, type RouteGroup } from "./route";
+
+// A signed-in Admin, so admin routes get past the session check (step E)
+// and these tests reach the handler when the Origin check allows them.
+vi.mock("./session", () => ({
+  getCustomerSession: async () => null,
+  getStaffSession: async () => ({
+    sessionId: "s1",
+    staffUserId: "u1",
+    role: "ADMIN",
+    permissions: new Set(["catalog.write"]),
+  }),
+}));
+
+// The least each group must declare (step E).
+const ACCESS: Record<RouteGroup, RouteAccess> = {
+  store: { group: "store", access: "public" },
+  admin: { group: "admin", permission: "catalog.write" },
+  integrations: { group: "integrations" },
+  health: { group: "health" },
+};
 
 // Step C of task 5.1: the CSRF check (TH-03, D-076, D-121, D-156).
 // T-AU-11: a data-changing request with a foreign or missing Origin, a
@@ -47,7 +67,7 @@ function request(
 // ran: a rejected request must have no effect at all.
 async function send(group: RouteGroup, options?: Options) {
   const handler = vi.fn(async () => ({ ok: true }));
-  const wrapped = route({ group, handler });
+  const wrapped = route({ ...ACCESS[group], handler });
   const response = await wrapped(request(group, options), {
     params: Promise.resolve({}),
   });
@@ -166,7 +186,7 @@ describe("requests that don't change data", () => {
   it("treats the method name case-insensitively", async () => {
     // A lower-case "post" must not slip through as "not a mutation".
     const handler = vi.fn(async () => 1);
-    const wrapped = route({ group: "store", handler });
+    const wrapped = route({ group: "store", access: "public", handler });
     const forged = new Request("http://localhost:3000/api/v1/x", {
       method: "post",
       headers: { origin: "https://evil.example" },
