@@ -8,9 +8,14 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 let eslint: ESLint;
 
-beforeAll(() => {
+// Loading the config and parsers takes a few seconds the first time (more
+// on a cold Windows machine), so it happens here, not in the first test.
+beforeAll(async () => {
   eslint = new ESLint();
-});
+  await eslint.lintText("export {};\n", {
+    filePath: "src/app/api/v1/warm-up/route.ts",
+  });
+}, 60_000);
 
 async function restrictedImports(filePath: string, code: string) {
   const [result] = await eslint.lintText(code, { filePath });

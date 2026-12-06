@@ -4,6 +4,8 @@ import {
   type ErrorDetailsFor,
   type ErrorResponse,
 } from "@/shared";
+import { reportError } from "./error-reporter";
+import { logger } from "./logger";
 import { REQUEST_ID_HEADER } from "./request-id";
 
 export type AppErrorOptions<C extends ErrorCode> = {
@@ -15,7 +17,7 @@ export type AppErrorOptions<C extends ErrorCode> = {
   // (RATE_LIMITED only, api-contracts section 2).
   retryAfterSeconds?: C extends "RATE_LIMITED" ? number : never;
   // What went wrong underneath (e.g. the payment provider's error). Logged
-  // on the server for 5xx errors, never sent to the client.
+  // and reported for 5xx errors, never sent to the client.
   cause?: unknown;
 };
 
@@ -40,7 +42,7 @@ export class AppError<C extends ErrorCode = ErrorCode> extends Error {
 }
 
 // Builds the error response for anything that was thrown. Unexpected errors
-// are logged in full on the server and reach the client only as a generic
+// are logged and reported to Sentry, and reach the client only as a generic
 // INTERNAL_ERROR with the request ID, never their message or stack (T-SY-03).
 export function errorResponse(error: unknown, requestId: string): Response {
   const headers = new Headers({
@@ -48,22 +50,19 @@ export function errorResponse(error: unknown, requestId: string): Response {
     [REQUEST_ID_HEADER]: requestId,
   });
 
-  if (!(error instanceof AppError)) {
-    // Phase 5 task 4 replaces this with the Pino logger and Sentry.
-    console.error(`[${requestId}] Unexpected error:`, error);
-    error = new AppError("INTERNAL_ERROR");
-  }
-  const { code, message, details, retryAfterSeconds } = error as AppError;
+  const appError: AppError =
+    error instanceof AppError ? error : new AppError("INTERNAL_ERROR");
+  const { code, message, details, retryAfterSeconds } = appError;
   const status = ERROR_CODES[code].status;
 
-  // A 5xx AppError (payment provider down, database unreachable) is our
-  // problem, not the client's, so it is logged with its cause. 4xx errors
-  // are the client's and aren't logged here.
-  if (status >= 500 && code !== "INTERNAL_ERROR") {
-    console.error(
-      `[${requestId}] ${code}:`,
-      (error as AppError).cause ?? error,
-    );
+  // A 5xx is our problem, not the client's: an unexpected error, the payment
+  // provider down, the database unreachable. It is logged with what went
+  // wrong underneath and reported to Sentry (BE-14). 4xx errors are the
+  // client's and aren't logged here.
+  if (status >= 500) {
+    const cause = error instanceof AppError ? (error.cause ?? error) : error;
+    logger.error({ requestId, code, err: cause }, "Server error");
+    reportError(cause, { requestId });
   }
 
   if (retryAfterSeconds !== undefined) {

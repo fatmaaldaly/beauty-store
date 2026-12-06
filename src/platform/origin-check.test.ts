@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { logger } from "./logger";
 import type { ErrorResponse } from "@/shared";
 import { route, type RouteAccess, type RouteGroup } from "./route";
 
@@ -214,7 +215,7 @@ describe("integration and health routes", () => {
 
 describe("configuration", () => {
   it("fails closed when the expected address is missing", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(logger, "error").mockImplementation(() => {});
     vi.stubEnv("STOREFRONT_URL", "");
 
     const { response, handlerRan } = await send("store");

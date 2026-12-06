@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { logger } from "./logger";
 import { ERROR_CODES, ErrorResponse } from "@/shared";
 import { AppError, errorResponse } from "./errors";
 
@@ -54,7 +55,7 @@ describe("AppError", () => {
 // T-SY-03: an unexpected error never leaks internals to the client.
 describe("unexpected errors", () => {
   it("becomes INTERNAL_ERROR with the request ID and a generic message", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(logger, "error").mockImplementation(() => {});
     const leaky = new Error(
       "connect failed: postgresql://postgres:s3cret@db.example:5432",
     );
@@ -74,19 +75,19 @@ describe("unexpected errors", () => {
   });
 
   it("logs the original error on the server, with the request ID", () => {
-    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const log = vi.spyOn(logger, "error").mockImplementation(() => {});
     const original = new Error("boom");
 
     errorResponse(original, REQUEST_ID);
 
     expect(log).toHaveBeenCalledWith(
-      expect.stringContaining(REQUEST_ID),
-      original,
+      { requestId: REQUEST_ID, code: "INTERNAL_ERROR", err: original },
+      "Server error",
     );
   });
 
   it("handles things that aren't Error objects", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(logger, "error").mockImplementation(() => {});
     const response = errorResponse("just a string", REQUEST_ID);
 
     expect(response.status).toBe(500);
@@ -96,7 +97,7 @@ describe("unexpected errors", () => {
 
 describe("every error response", () => {
   it("is JSON that matches the shared ErrorResponse schema", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(logger, "error").mockImplementation(() => {});
     for (const error of [new AppError("RATE_LIMITED"), new Error("x")]) {
       const response = errorResponse(error, REQUEST_ID);
       expect(response.headers.get("content-type")).toContain(

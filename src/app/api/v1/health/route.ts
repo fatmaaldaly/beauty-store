@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import type { HealthResponse } from "@/shared";
-import { AppError } from "@/platform/errors";
 import { route } from "@/platform/route";
 import * as healthService from "@/modules/health/health.service";
 
@@ -12,10 +11,8 @@ export const dynamic = "force-dynamic";
 export const GET = route({
   group: "health",
   handler: async () => {
-    if (!(await healthService.isDatabaseUp())) {
-      // No details on purpose (D-149).
-      throw new AppError("SERVICE_UNAVAILABLE");
-    }
+    // Throws SERVICE_UNAVAILABLE, with no details on purpose (D-149).
+    await healthService.checkDatabase();
     return NextResponse.json<HealthResponse>(
       { status: "ok", database: "ok" },
       { headers: { "Cache-Control": "no-store" } },
