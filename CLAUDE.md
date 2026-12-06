@@ -119,7 +119,7 @@ three apps into one Next.js app at the repository root with two addresses**, add
 `src/proxy.ts` (T-AZ-05); Next 16.4.6 and an `effect` override for security advisories (PR #11).
 Demo: one Vercel project, `beauty-store-eg.vercel.app` (storefront) and
 `beauty-store-eg-admin.vercel.app` (dashboard). Task 1 (route-handler wrapper) **done** (6 Dec 2026, PR #14);
-task 2 (typed service errors, D-157) in progress on `feat/service-errors`.
+task 2 (typed service errors, D-157) in review (PR #15).
 See `docs/progress.md`; setup and deployment steps are in `README.md`.
 
 Database (task 3): schema, migrations and `test-constraints.mjs` live in `prisma/`.
